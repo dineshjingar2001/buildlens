@@ -1,0 +1,6 @@
+Time variable                                   usr           sys          wall           GGC
+ phase setup                        :   0.02 (  1%)   0.01 (  2%)   0.03 (  1%)    1420 kB (  2%)
+ phase parsing                      :   1.42 ( 41%)   0.18 ( 35%)   1.60 ( 40%)   48210 kB ( 62%)
+ template instantiation             :   0.85 ( 25%)   0.04 (  8%)   0.89 ( 22%)   21040 kB ( 27%)
+ phase opt and generate             :   0.98 ( 28%)   0.15 ( 29%)   1.13 ( 29%)    6120 kB (  8%)
+ TOTAL                              :   3.45          0.51          3.96          77800 kB

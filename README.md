@@ -11,6 +11,7 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and c
 - **Zero external dependencies:** Pure C++20 standard library; ships as a single native binary.
 - **Ninja build log analysis:** Parses `.ninja_log` (v5/v6) to measure active wall-clock time, cumulative CPU time, effective parallelism, and the slowest translation units.
 - **Clang `-ftime-trace` analysis:** Scans individual or directory-wide trace JSON files to pinpoint expensive `#include` headers and template instantiations.
+- **GCC `-ftime-report` & MSVC `/Bt+` support:** Parses compiler phase breakdowns (parsing, template instantiation, codegen, `c1xx.dll` / `c2.dll`) directly from `.log` / `.txt` build outputs.
 - **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch per-target slowdowns and enforce CI regression gates (`--fail-on-regression <pct>`).
 - **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), and standalone HTML reports (`--html report.html`).
 
@@ -96,7 +97,7 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 - [x] Clang `-ftime-trace` header & template bottleneck aggregation
 - [x] Terminal, JSON, and standalone HTML reports
 - [x] Build-to-build regression diffing & CI gate (`buildlens diff`)
-- [ ] MSVC `/Bt+` and GCC `-ftime-report` support
+- [x] MSVC `/Bt+` and GCC `-ftime-report` support
 - [ ] `compile_commands.json` include-graph fan-out analysis
 - [ ] Homebrew / Scoop / vcpkg packaging
 

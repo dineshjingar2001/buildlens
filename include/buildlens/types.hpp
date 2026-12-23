@@ -42,6 +42,7 @@ struct AnalysisReport {
     std::vector<BuildEntry> slowest_targets;
     std::vector<AggregatedStat> slowest_headers;
     std::vector<AggregatedStat> slowest_templates;
+    std::vector<AggregatedStat> slowest_phases;
 
     std::size_t trace_files_parsed = 0;
 };

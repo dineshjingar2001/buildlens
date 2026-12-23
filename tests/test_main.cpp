@@ -1,4 +1,5 @@
 #include "buildlens/analyzer.hpp"
+#include "buildlens/compiler_report_parser.hpp"
 #include "buildlens/diff.hpp"
 #include "buildlens/ninja_log_parser.hpp"
 #include "buildlens/reporter.hpp"
@@ -120,6 +121,37 @@ void test_diff_builds() {
     ++g_passed;
 }
 
+void test_compiler_report_parsers() {
+    std::istringstream msvc_ss(
+        "time(C:\\MSVC\\bin\\c1xx.dll)=0.842s < 100 - 942 > BB [src/engine.cpp]\n"
+        "time(C:\\MSVC\\bin\\c2.dll)=1.410s < 942 - 2352 > BB [src/engine.cpp]\n");
+    const auto msvc_res = buildlens::parse_compiler_report_stream(msvc_ss, "msvc.log");
+    expect(msvc_res.phase_events.size() == 2, "Should parse 2 MSVC /Bt+ phase events");
+    expect(msvc_res.target_entries.size() == 1, "Should aggregate 1 MSVC target file");
+    expect(msvc_res.target_entries[0].output == "src/engine.cpp", "MSVC target file mismatch");
+    expect(msvc_res.target_entries[0].duration_ms() == 2252, "MSVC combined target duration mismatch");
+
+    std::istringstream gcc_ss(
+        "Time variable                                   usr           sys          wall           GGC\n"
+        " phase parsing                      :   1.42 ( 41%)   0.18 ( 35%)   1.60 ( 40%)   48210 kB ( 62%)\n"
+        " template instantiation             :   0.85 ( 25%)   0.04 (  8%)   0.89 ( 22%)   21040 kB ( 27%)\n"
+        " TOTAL                              :   3.45          0.51          3.96          77800 kB\n");
+    const auto gcc_res = buildlens::parse_compiler_report_stream(gcc_ss, "gcc.log");
+    expect(gcc_res.phase_events.size() == 2, "Should parse 2 GCC -ftime-report phases (skipping TOTAL)");
+    expect(gcc_res.phase_events[0].detail == "GCC: phase parsing", "GCC phase 0 mismatch");
+    expect(gcc_res.phase_events[0].duration_us == 1600000, "GCC wall time should be 1.60s");
+
+    const auto report = buildlens::analyze_build(msvc_res.target_entries, gcc_res.phase_events, 1, 5, 0);
+    expect(report.slowest_phases.size() == 2, "Analyzer should aggregate compiler phases");
+    expect(report.slowest_phases[0].name == "GCC: phase parsing", "Slowest phase should be phase parsing");
+
+    const auto text = buildlens::render_text_report(report);
+    expect(text.find("Top Compiler Phases") != std::string::npos, "Text report missing compiler phases");
+    const auto json = buildlens::render_json_report(report);
+    expect(json.find("\"slowest_phases\"") != std::string::npos, "JSON report missing slowest_phases");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -128,6 +160,7 @@ int main() {
         test_time_trace_parser();
         test_analyzer_and_reporters();
         test_diff_builds();
+        test_compiler_report_parsers();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

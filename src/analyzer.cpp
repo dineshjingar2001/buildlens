@@ -113,6 +113,7 @@ AnalysisReport analyze_build(
 
     std::unordered_map<std::string, AggregatedStat> header_map;
     std::unordered_map<std::string, AggregatedStat> template_map;
+    std::unordered_map<std::string, AggregatedStat> phase_map;
 
     for (const auto& ev : trace_events) {
         if (ev.detail.empty()) {
@@ -134,12 +135,21 @@ AnalysisReport analyze_build(
                 st.max_us = ev.duration_us;
             }
             st.count += 1;
+        } else if (ev.name == "CompilerPhase") {
+            auto& st = phase_map[ev.detail];
+            st.name = ev.detail;
+            st.total_us += ev.duration_us;
+            if (ev.duration_us > st.max_us) {
+                st.max_us = ev.duration_us;
+            }
+            st.count += 1;
         }
     }
 
     const std::uint64_t min_us = min_ms * 1000ULL;
     report.slowest_headers = finalize_stats(header_map, top_n, min_us);
     report.slowest_templates = finalize_stats(template_map, top_n, min_us);
+    report.slowest_phases = finalize_stats(phase_map, top_n, min_us);
 
     return report;
 }

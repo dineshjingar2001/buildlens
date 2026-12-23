@@ -1,0 +1,4 @@
+time(C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\bin\Hostx64\x64\c1xx.dll)=0.842s < 100 - 942 > BB [src/renderer/vulkan_pipeline.cpp]
+time(C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\bin\Hostx64\x64\c2.dll)=1.915s < 942 - 2857 > BB [src/renderer/vulkan_pipeline.cpp]
+time(C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\bin\Hostx64\x64\c1xx.dll)=1.120s < 100 - 1220 > BB [src/physics/rigid_body_solver.cpp]
+time(C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\bin\Hostx64\x64\c2.dll)=2.340s < 1220 - 3560 > BB [src/physics/rigid_body_solver.cpp]

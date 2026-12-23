@@ -1,4 +1,5 @@
 #include "buildlens/analyzer.hpp"
+#include "buildlens/compiler_report_parser.hpp"
 #include "buildlens/diff.hpp"
 #include "buildlens/ninja_log_parser.hpp"
 #include "buildlens/reporter.hpp"
@@ -199,6 +200,13 @@ int main(int argc, char* argv[]) {
             } else if (opts.input_path.extension() == ".json") {
                 trace_events = buildlens::parse_time_trace_file(opts.input_path);
                 trace_files = 1;
+            } else if (opts.input_path.extension() == ".log" || opts.input_path.extension() == ".txt") {
+                auto parsed = buildlens::parse_compiler_report_file(opts.input_path);
+                ninja_entries = std::move(parsed.target_entries);
+                trace_events = std::move(parsed.phase_events);
+                if (!trace_events.empty()) {
+                    trace_files = 1;
+                }
             } else {
                 ninja_entries = buildlens::parse_ninja_log_file(opts.input_path);
             }
@@ -220,6 +228,17 @@ int main(int argc, char* argv[]) {
                         trace_events.insert(trace_events.end(),
                                             std::make_move_iterator(parsed.begin()),
                                             std::make_move_iterator(parsed.end()));
+                    }
+                } else if (p.extension() == ".log" || p.extension() == ".txt") {
+                    auto parsed = buildlens::parse_compiler_report_file(p);
+                    if (!parsed.phase_events.empty() || !parsed.target_entries.empty()) {
+                        ++trace_files;
+                        ninja_entries.insert(ninja_entries.end(),
+                                             std::make_move_iterator(parsed.target_entries.begin()),
+                                             std::make_move_iterator(parsed.target_entries.end()));
+                        trace_events.insert(trace_events.end(),
+                                            std::make_move_iterator(parsed.phase_events.begin()),
+                                            std::make_move_iterator(parsed.phase_events.end()));
                     }
                 }
             }

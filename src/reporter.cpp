@@ -127,6 +127,20 @@ std::string render_text_report(const AnalysisReport& report) {
         }
     }
 
+    if (!report.slowest_phases.empty()) {
+        oss << "\nTop Compiler Phases (GCC -ftime-report / MSVC /Bt+):\n";
+        const double max_ms = static_cast<double>(report.slowest_phases.front().total_us) / 1000.0;
+        for (std::size_t i = 0; i < report.slowest_phases.size(); ++i) {
+            const auto& ph = report.slowest_phases[i];
+            const double total_ms = static_cast<double>(ph.total_us) / 1000.0;
+            oss << "  " << std::setw(2) << (i + 1) << ". "
+                << "[" << make_bar(total_ms, max_ms) << "] "
+                << std::setw(9) << format_duration_ms(total_ms)
+                << " (" << ph.count << "x)  "
+                << truncate_left(ph.name, 46) << "\n";
+        }
+    }
+
     return oss.str();
 }
 
@@ -169,6 +183,17 @@ std::string render_json_report(const AnalysisReport& report) {
             << (static_cast<double>(tmpl.total_us) / 1000.0)
             << ", \"count\": " << tmpl.count << "}"
             << (i + 1 < report.slowest_templates.size() ? "," : "") << "\n";
+    }
+    oss << "  ],\n";
+
+    oss << "  \"slowest_phases\": [\n";
+    for (std::size_t i = 0; i < report.slowest_phases.size(); ++i) {
+        const auto& ph = report.slowest_phases[i];
+        oss << "    {\"phase\": \"" << escape_json(ph.name)
+            << "\", \"total_ms\": " << std::fixed << std::setprecision(2)
+            << (static_cast<double>(ph.total_us) / 1000.0)
+            << ", \"count\": " << ph.count << "}"
+            << (i + 1 < report.slowest_phases.size() ? "," : "") << "\n";
     }
     oss << "  ]\n";
     oss << "}\n";
@@ -252,6 +277,20 @@ std::string render_html_report(const AnalysisReport& report) {
             const double pct = max_ms > 0.0 ? (dur / max_ms) * 100.0 : 0.0;
             oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(tmpl.name) << "\">"
                 << escape_html(tmpl.name) << " (" << tmpl.count << "x)</div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width:"
+                << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur\">"
+                << format_duration_ms(dur) << "</div></div>\n";
+        }
+        oss << "  </section>\n";
+    }
+
+    if (!report.slowest_phases.empty()) {
+        oss << "  <section><h2>Top Compiler Phases (GCC / MSVC)</h2>\n";
+        const double max_ms = static_cast<double>(report.slowest_phases.front().total_us) / 1000.0;
+        for (const auto& ph : report.slowest_phases) {
+            const double dur = static_cast<double>(ph.total_us) / 1000.0;
+            const double pct = max_ms > 0.0 ? (dur / max_ms) * 100.0 : 0.0;
+            oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(ph.name) << "\">"
+                << escape_html(ph.name) << " (" << ph.count << "x)</div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width:"
                 << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur\">"
                 << format_duration_ms(dur) << "</div></div>\n";
         }
