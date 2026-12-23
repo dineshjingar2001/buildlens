@@ -1,0 +1,9 @@
+# ninja log v5
+0	1420	1700000101	src/utils/string_pool.cpp.o	a1b2c3d4
+0	4890	1700000102	src/renderer/vulkan_pipeline.cpp.o	b2c3d4e5
+0	3150	1700000103	src/scene/gltf_loader.cpp.o	c3d4e5f6
+1420	2980	1700000104	src/core/job_system.cpp.o	d4e5f6a7
+2980	8720	1700000105	src/physics/rigid_body_solver.cpp.o	e5f6a7b8
+3150	5410	1700000106	src/audio/dsp_mixer.cpp.o	f6a7b8c9
+4890	9650	1700000107	src/scripting/lua_bindings.cpp.o	0718293a
+8720	10400	1700000108	bin/app_engine	18293a4b

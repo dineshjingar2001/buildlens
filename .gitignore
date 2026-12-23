@@ -1,0 +1,11 @@
+build/
+out/
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+.DS_Store
+.vscode/
+.idea/
+report.html

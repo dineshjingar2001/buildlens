@@ -1,0 +1,10 @@
+{
+  "traceEvents": [
+    {"pid": 1, "tid": 1, "ph": "X", "ts": 0, "dur": 1280000, "name": "Source", "args": {"detail": "third_party/nlohmann/json.hpp"}},
+    {"pid": 1, "tid": 1, "ph": "X", "ts": 1280000, "dur": 940000, "name": "Source", "args": {"detail": "third_party/eigen/Eigen/Dense"}},
+    {"pid": 1, "tid": 1, "ph": "X", "ts": 2220000, "dur": 410000, "name": "Source", "args": {"detail": "third_party/fmt/include/fmt/format.h"}},
+    {"pid": 1, "tid": 1, "ph": "X", "ts": 2630000, "dur": 620000, "name": "Source", "args": {"detail": "third_party/nlohmann/json.hpp"}},
+    {"pid": 1, "tid": 1, "ph": "X", "ts": 3250000, "dur": 530000, "name": "InstantiateClass", "args": {"detail": "nlohmann::basic_json<std::map, std::vector>"}},
+    {"pid": 1, "tid": 1, "ph": "X", "ts": 3780000, "dur": 310000, "name": "InstantiateFunction", "args": {"detail": "fmt::v10::format_to<std::back_insert_iterator<std::string>>"}}
+  ]
+}
