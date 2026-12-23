@@ -1,5 +1,7 @@
 # buildlens
 
+[![CI](https://github.com/dineshjingar2001/buildlens/actions/workflows/ci.yml/badge.svg)](https://github.com/dineshjingar2001/buildlens/actions/workflows/ci.yml)
+
 A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks from Ninja `.ninja_log` and Clang `-ftime-trace` files.
 
 ## Features
