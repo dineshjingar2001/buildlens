@@ -1,4 +1,5 @@
 #include "buildlens/analyzer.hpp"
+#include "buildlens/diff.hpp"
 #include "buildlens/ninja_log_parser.hpp"
 #include "buildlens/reporter.hpp"
 #include "buildlens/time_trace_parser.hpp"
@@ -89,6 +90,36 @@ void test_analyzer_and_reporters() {
     ++g_passed;
 }
 
+void test_diff_builds() {
+    std::vector<buildlens::BuildEntry> before{
+        {0, 2000, 1, "a.o", "h1"},
+        {0, 4000, 2, "b.o", "h2"},
+        {0, 1000, 3, "removed.o", "h3"},
+    };
+    std::vector<buildlens::BuildEntry> after{
+        {0, 3500, 1, "a.o", "h1"},
+        {0, 3000, 2, "b.o", "h2"},
+        {0, 1200, 4, "added.o", "h4"},
+    };
+
+    const auto diff = buildlens::diff_builds(before, after, 5, 0);
+    expect(diff.common_targets == 2, "Should compare 2 common targets");
+    expect(diff.added_targets == 1, "Should count 1 added target");
+    expect(diff.removed_targets == 1, "Should count 1 removed target");
+    expect(diff.regressions.size() == 1 && diff.regressions[0].output == "a.o", "a.o should regress");
+    expect(diff.regressions[0].delta_ms == 1500, "a.o regression should be +1500ms");
+    expect(diff.improvements.size() == 1 && diff.improvements[0].output == "b.o", "b.o should improve");
+    expect(diff.improvements[0].delta_ms == -1000, "b.o improvement should be -1000ms");
+
+    const auto text = buildlens::render_diff_text_report(diff);
+    expect(text.find("Top Regressions") != std::string::npos, "Diff text missing regressions");
+    expect(text.find("a.o") != std::string::npos, "Diff text missing a.o");
+
+    const auto json = buildlens::render_diff_json_report(diff);
+    expect(json.find("\"added_targets\": 1") != std::string::npos, "Diff JSON missing added_targets");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -96,6 +127,7 @@ int main() {
         test_ninja_log_parser();
         test_time_trace_parser();
         test_analyzer_and_reporters();
+        test_diff_builds();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

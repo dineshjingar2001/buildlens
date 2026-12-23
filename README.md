@@ -9,6 +9,7 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks from 
 - **Zero external dependencies:** Pure C++20 standard library; ships as a single native binary.
 - **Ninja build log analysis:** Parses `.ninja_log` (v5/v6) to measure wall-clock time, cumulative CPU time, effective parallelism, and the slowest translation units.
 - **Clang `-ftime-trace` analysis:** Scans individual or directory-wide trace JSON files to pinpoint expensive `#include` headers and template instantiations.
+- **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch slowdowns per target and enforce CI regression gates (`--fail-on-regression <pct>`).
 - **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), and standalone HTML reports (`--html report.html`).
 
 ## Quick Start
@@ -39,6 +40,9 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 # Export JSON or a standalone HTML report
 ./buildlens ./examples --format json
 ./buildlens ./examples --html report.html
+
+# Compare two builds and fail CI if wall-clock build time regresses by > 10%
+./buildlens diff examples/sample.ninja_log examples/sample_after.ninja_log --fail-on-regression 10
 ```
 
 ## Contributing

@@ -11,6 +11,7 @@ add_library(buildlens_core STATIC
     src/ninja_log_parser.cpp
     src/time_trace_parser.cpp
     src/analyzer.cpp
+    src/diff.cpp
     src/reporter.cpp
 )
 

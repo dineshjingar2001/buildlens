@@ -1,4 +1,5 @@
 #include "buildlens/analyzer.hpp"
+#include "buildlens/diff.hpp"
 #include "buildlens/ninja_log_parser.hpp"
 #include "buildlens/reporter.hpp"
 #include "buildlens/time_trace_parser.hpp"
@@ -6,34 +7,133 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace {
 
-constexpr std::string_view kVersion = "0.1.0";
+constexpr std::string_view kVersion = "0.2.0-dev";
 
 void print_usage() {
     std::cout
         << "buildlens " << kVersion << " - C++ Build-Time & Header Bottleneck Analyzer\n\n"
         << "Usage:\n"
-        << "  buildlens <path> [options]\n\n"
-        << "Arguments:\n"
-        << "  <path>                Path to a .ninja_log file, Clang -ftime-trace .json file,\n"
-        << "                        or a build directory containing them.\n\n"
-        << "Options:\n"
-        << "  --top <N>             Show top N bottlenecks (default: 10)\n"
-        << "  --min-ms <N>          Ignore items faster than N milliseconds (default: 0)\n"
-        << "  --format <text|json>  Output format to stdout (default: text)\n"
-        << "  --html <file>         Write a standalone HTML report to <file>\n"
-        << "  -v, --version         Print version and exit\n"
-        << "  -h, --help            Print this help message\n";
+        << "  buildlens <path> [options]\n"
+        << "  buildlens diff <before> <after> [options]\n\n"
+        << "Analyze Options:\n"
+        << "  <path>                      Path to a .ninja_log, Clang -ftime-trace .json,\n"
+        << "                              or a build directory containing them.\n"
+        << "  --top <N>                   Show top N bottlenecks (default: 10)\n"
+        << "  --min-ms <N>                Ignore items faster than N milliseconds (default: 0)\n"
+        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --html <file>               Write a standalone HTML report to <file>\n\n"
+        << "Diff Options:\n"
+        << "  --top <N>                   Show top N regressions/improvements (default: 10)\n"
+        << "  --threshold-ms <N>          Ignore target deltas smaller than N ms (default: 0)\n"
+        << "  --fail-on-regression <pct>  Exit with code 2 if wall-clock regresses > pct%\n"
+        << "  --format <text|json>        Output format to stdout (default: text)\n\n"
+        << "General:\n"
+        << "  -v, --version               Print version and exit\n"
+        << "  -h, --help                  Print this help message\n";
 }
 
 bool is_ninja_log_name(const std::filesystem::path& p) {
     const auto name = p.filename().string();
     return name == ".ninja_log" || p.extension() == ".ninja_log";
+}
+
+std::vector<buildlens::BuildEntry> load_ninja_entries(const std::filesystem::path& p) {
+    if (std::filesystem::is_regular_file(p)) {
+        return buildlens::parse_ninja_log_file(p);
+    }
+    std::vector<buildlens::BuildEntry> entries;
+    if (std::filesystem::is_directory(p)) {
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(p)) {
+            if (entry.is_regular_file() && is_ninja_log_name(entry.path())) {
+                auto parsed = buildlens::parse_ninja_log_file(entry.path());
+                entries.insert(entries.end(),
+                               std::make_move_iterator(parsed.begin()),
+                               std::make_move_iterator(parsed.end()));
+            }
+        }
+    }
+    return entries;
+}
+
+int run_diff_command(int argc, char* argv[]) {
+    std::vector<std::filesystem::path> positional;
+    std::size_t top_n = 10;
+    std::uint64_t threshold_ms = 0;
+    std::optional<double> fail_on_regression_pct;
+    buildlens::OutputFormat format = buildlens::OutputFormat::Text;
+
+    for (int i = 2; i < argc; ++i) {
+        const std::string_view arg(argv[i]);
+        if (arg == "-h" || arg == "--help") {
+            print_usage();
+            return 0;
+        }
+        if (arg == "--top" && i + 1 < argc) {
+            top_n = static_cast<std::size_t>(std::stoull(argv[++i]));
+        } else if (arg == "--threshold-ms" && i + 1 < argc) {
+            threshold_ms = std::stoull(argv[++i]);
+        } else if (arg == "--fail-on-regression" && i + 1 < argc) {
+            fail_on_regression_pct = std::stod(argv[++i]);
+        } else if (arg == "--format" && i + 1 < argc) {
+            const std::string_view fmt(argv[++i]);
+            if (fmt == "json") {
+                format = buildlens::OutputFormat::Json;
+            } else if (fmt == "text") {
+                format = buildlens::OutputFormat::Text;
+            } else {
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
+                return 1;
+            }
+        } else if (!arg.empty() && arg[0] != '-') {
+            positional.emplace_back(arg);
+        } else {
+            std::cerr << "Error: unrecognized argument '" << arg << "'\n";
+            return 1;
+        }
+    }
+
+    if (positional.size() != 2) {
+        std::cerr << "Error: 'diff' requires exactly two paths: <before> <after>\n";
+        return 1;
+    }
+
+    for (const auto& p : positional) {
+        if (!std::filesystem::exists(p)) {
+            std::cerr << "Error: path does not exist: " << p << "\n";
+            return 1;
+        }
+    }
+
+    try {
+        const auto before_entries = load_ninja_entries(positional[0]);
+        const auto after_entries = load_ninja_entries(positional[1]);
+        const auto report = buildlens::diff_builds(before_entries, after_entries, top_n, threshold_ms);
+
+        if (format == buildlens::OutputFormat::Json) {
+            std::cout << buildlens::render_diff_json_report(report);
+        } else {
+            std::cout << buildlens::render_diff_text_report(report);
+        }
+
+        if (fail_on_regression_pct.has_value() && report.wall_delta_pct > *fail_on_regression_pct) {
+            std::cerr << "Regression gate failed: wall-clock build time increased by "
+                      << report.wall_delta_pct << "% (threshold: "
+                      << *fail_on_regression_pct << "%)\n";
+            return 2;
+        }
+    } catch (const std::exception& ex) {
+        std::cerr << "Error: " << ex.what() << "\n";
+        return 1;
+    }
+
+    return 0;
 }
 
 } // namespace
@@ -42,6 +142,10 @@ int main(int argc, char* argv[]) {
     if (argc < 2) {
         print_usage();
         return 1;
+    }
+
+    if (std::string_view(argv[1]) == "diff") {
+        return run_diff_command(argc, argv);
     }
 
     buildlens::CliOptions opts;
@@ -96,7 +200,6 @@ int main(int argc, char* argv[]) {
                 trace_events = buildlens::parse_time_trace_file(opts.input_path);
                 trace_files = 1;
             } else {
-                // Default attempt: parse as Ninja log
                 ninja_entries = buildlens::parse_ninja_log_file(opts.input_path);
             }
         } else if (std::filesystem::is_directory(opts.input_path)) {
