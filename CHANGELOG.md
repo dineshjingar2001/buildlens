@@ -2,6 +2,15 @@
 
 All notable changes to **buildlens** are documented in this file.
 
+## [0.3.0] - 2026-12-23
+
+### Added
+- MSVC `/Bt+` parser (`c1xx.dll`, `c2.dll`, `link.exe`) with per-file duration aggregation.
+- GCC `-ftime-report` phase breakdown parser (parsing, template instantiation, optimization/codegen).
+- `slowest_phases` section across terminal bar charts, JSON (`--format json`), and standalone HTML reports.
+- Automatic `.log` and `.txt` compiler report detection in both single-file and directory scan modes.
+- Daily scheduled CI workflow (`0 6 * * *` UTC) and manual `workflow_dispatch` trigger.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
