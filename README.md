@@ -1,18 +1,63 @@
 # buildlens
 
 [![CI](https://github.com/dineshjingar2001/buildlens/actions/workflows/ci.yml/badge.svg)](https://github.com/dineshjingar2001/buildlens/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/dineshjingar2001/buildlens)](https://github.com/dineshjingar2001/buildlens/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks from Ninja `.ninja_log` and Clang `-ftime-trace` files.
+A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and catching build-time regressions in CI from Ninja `.ninja_log` and Clang `-ftime-trace` files.
 
 ## Features
 
 - **Zero external dependencies:** Pure C++20 standard library; ships as a single native binary.
-- **Ninja build log analysis:** Parses `.ninja_log` (v5/v6) to measure wall-clock time, cumulative CPU time, effective parallelism, and the slowest translation units.
+- **Ninja build log analysis:** Parses `.ninja_log` (v5/v6) to measure active wall-clock time, cumulative CPU time, effective parallelism, and the slowest translation units.
 - **Clang `-ftime-trace` analysis:** Scans individual or directory-wide trace JSON files to pinpoint expensive `#include` headers and template instantiations.
-- **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch slowdowns per target and enforce CI regression gates (`--fail-on-regression <pct>`).
+- **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch per-target slowdowns and enforce CI regression gates (`--fail-on-regression <pct>`).
 - **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), and standalone HTML reports (`--html report.html`).
 
-## Quick Start
+## Example Output
+
+### Bottleneck Analysis (`buildlens examples`)
+
+```text
+=== buildlens Build Bottleneck Report ===
+
+Summary:
+  Targets analyzed  : 8
+  Wall-clock time   : 10.40s
+  Cumulative CPU    : 25.46s
+  Avg parallelism   : 2.45x
+  Time-trace files  : 1
+
+Top Slowest Build Targets:
+   1. [####################]     5.74s  src/physics/rigid_body_solver.cpp.o
+   2. [#################...]     4.89s  src/renderer/vulkan_pipeline.cpp.o
+   3. [#################...]     4.76s  src/scripting/lua_bindings.cpp.o
+
+Top Most Expensive Headers (#include):
+   1. [####################]     1.90s (2x)  third_party/nlohmann/json.hpp
+   2. [##########..........]   940.0ms (1x)  third_party/eigen/Eigen/Dense
+   3. [####................]   410.0ms (1x)  third_party/fmt/include/fmt/format.h
+```
+
+### Regression Diff (`buildlens diff before after --fail-on-regression 10`)
+
+```text
+=== buildlens Build Regression Diff ===
+
+Summary:
+  Wall-clock time : 10.40s -> 12.10s (+1.70s, +16.3%)
+  Cumulative CPU  : 25.46s -> 28.85s (+3.39s, +13.3%)
+  Targets         : 8 compared, 0 added, 0 removed
+
+Top Regressions (Slower):
+   1.    +1.53s (+31.3%)  4.89s -> 6.42s  src/renderer/vulkan_pipeline.cpp.o
+   2.    +1.02s (+60.7%)  1.68s -> 2.70s  bin/app_engine
+```
+
+## Installation
+
+### Prebuilt Binaries
+Download the latest Linux, macOS, or Windows archive from the [Releases](https://github.com/dineshjingar2001/buildlens/releases) page.
 
 ### Build with CMake
 
@@ -25,10 +70,10 @@ ctest --test-dir build --output-on-failure
 ### Build directly with `g++` (no CMake required)
 
 ```bash
-g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp src/analyzer.cpp src/reporter.cpp src/main.cpp -o buildlens
+g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp src/analyzer.cpp src/diff.cpp src/reporter.cpp src/main.cpp -o buildlens
 ```
 
-### Usage
+## Usage
 
 ```bash
 # Analyze a build directory (auto-detects .ninja_log and Clang time-trace .json files)
@@ -45,9 +90,21 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 ./buildlens diff examples/sample.ninja_log examples/sample_after.ninja_log --fail-on-regression 10
 ```
 
-## Contributing
+## Roadmap
 
-Contributions, bug reports, and feature requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+- [x] Ninja `.ninja_log` v5/v6 parser & active parallelism metrics
+- [x] Clang `-ftime-trace` header & template bottleneck aggregation
+- [x] Terminal, JSON, and standalone HTML reports
+- [x] Build-to-build regression diffing & CI gate (`buildlens diff`)
+- [ ] MSVC `/Bt+` and GCC `-ftime-report` support
+- [ ] `compile_commands.json` include-graph fan-out analysis
+- [ ] Homebrew / Scoop / vcpkg packaging
+
+## Contributing & Security
+
+- Contributions, bug reports, and feature requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
+- To report a security issue, see [SECURITY.md](SECURITY.md).
+- See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## License
 
