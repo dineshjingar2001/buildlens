@@ -1,0 +1,17 @@
+[
+  {
+    "directory": ".",
+    "command": "g++ -std=c++20 -Iinclude -c src/renderer.cpp -o renderer.o",
+    "file": "src/renderer.cpp"
+  },
+  {
+    "directory": ".",
+    "command": "g++ -std=c++20 -Iinclude -c src/physics.cpp -o physics.o",
+    "file": "src/physics.cpp"
+  },
+  {
+    "directory": ".",
+    "arguments": ["g++", "-std=c++20", "-I", "include", "-c", "src/main.cpp", "-o", "main.o"],
+    "file": "src/main.cpp"
+  }
+]

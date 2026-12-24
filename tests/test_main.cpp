@@ -1,11 +1,14 @@
 #include "buildlens/analyzer.hpp"
 #include "buildlens/compiler_report_parser.hpp"
 #include "buildlens/diff.hpp"
+#include "buildlens/include_graph.hpp"
 #include "buildlens/ninja_log_parser.hpp"
 #include "buildlens/reporter.hpp"
 #include "buildlens/time_trace_parser.hpp"
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -152,6 +155,58 @@ void test_compiler_report_parsers() {
     ++g_passed;
 }
 
+void test_include_graph_analyzer() {
+    namespace fs = std::filesystem;
+    const fs::path tmp_dir = fs::temp_directory_path() / "buildlens_inc_test";
+    fs::remove_all(tmp_dir);
+    fs::create_directories(tmp_dir / "inc");
+    fs::create_directories(tmp_dir / "src");
+
+    {
+        std::ofstream f(tmp_dir / "inc" / "common.hpp");
+        f << "#pragma once\n#include <vector>\n#include <string>\n";
+    }
+    {
+        std::ofstream f(tmp_dir / "inc" / "heavy.hpp");
+        f << "#pragma once\n#include \"common.hpp\"\n#include <map>\n";
+    }
+    {
+        std::ofstream f(tmp_dir / "src" / "a.cpp");
+        f << "#include \"heavy.hpp\"\nint a() { return 1; }\n";
+    }
+    {
+        std::ofstream f(tmp_dir / "src" / "b.cpp");
+        f << "#include \"common.hpp\"\nint b() { return 2; }\n";
+    }
+
+    const std::string cc_json = R"([
+      {"directory": ".", "command": "g++ -Iinc -c src/a.cpp", "file": "src/a.cpp"},
+      {"directory": ".", "arguments": ["g++", "-I", "inc", "-c", "src/b.cpp"], "file": "src/b.cpp"}
+    ])";
+
+    const auto commands = buildlens::parse_compile_commands_json(cc_json, tmp_dir);
+    expect(commands.size() == 2, "Should parse 2 compile_commands entries");
+    expect(!commands[0].include_dirs.empty(), "Should extract -Iinc from command string");
+    expect(!commands[1].include_dirs.empty(), "Should extract -I inc from arguments array");
+
+    const auto report = buildlens::analyze_include_graph(commands, 10);
+    expect(report.total_tus == 2, "Should report 2 TUs");
+    expect(!report.highest_blast_radius.empty(), "Should have blast-radius headers");
+    expect(report.highest_blast_radius[0].included_by_tus == 2, "common.hpp should be included by both TUs (100%)");
+    expect(std::abs(report.highest_blast_radius[0].blast_radius_pct - 100.0) < 0.01, "Blast radius should be 100%");
+    expect(!report.most_bloated_headers.empty(), "Should have bloated headers");
+    expect(report.most_bloated_headers[0].header.find("heavy.hpp") != std::string::npos, "heavy.hpp should have most transitive includes");
+    expect(report.most_bloated_headers[0].transitive_includes == 4, "heavy.hpp should transitively pull 4 headers");
+
+    const auto text = buildlens::render_include_graph_text(report);
+    expect(text.find("Include-Graph Fan-Out Report") != std::string::npos, "Text report header mismatch");
+    const auto json = buildlens::render_include_graph_json(report);
+    expect(json.find("\"highest_blast_radius\"") != std::string::npos, "JSON report missing highest_blast_radius");
+
+    fs::remove_all(tmp_dir);
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -161,6 +216,7 @@ int main() {
         test_analyzer_and_reporters();
         test_diff_builds();
         test_compiler_report_parsers();
+        test_include_graph_analyzer();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

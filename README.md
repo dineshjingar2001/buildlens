@@ -13,6 +13,7 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and c
 - **Clang `-ftime-trace` analysis:** Scans individual or directory-wide trace JSON files to pinpoint expensive `#include` headers and template instantiations.
 - **GCC `-ftime-report` & MSVC `/Bt+` support:** Parses compiler phase breakdowns (parsing, template instantiation, codegen, `c1xx.dll` / `c2.dll`) directly from `.log` / `.txt` build outputs.
 - **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch per-target slowdowns and enforce CI regression gates (`--fail-on-regression <pct>`).
+- **Include-graph fan-out analysis:** Parses `compile_commands.json` (`buildlens includes <dir>`) to rank headers by rebuild blast radius (% of TUs affected) and transitive `#include` bloat.
 - **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), and standalone HTML reports (`--html report.html`).
 
 ## Example Output
@@ -89,6 +90,9 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 
 # Compare two builds and fail CI if wall-clock build time regresses by > 10%
 ./buildlens diff examples/sample.ninja_log examples/sample_after.ninja_log --fail-on-regression 10
+
+# Analyze compile_commands.json for header blast radius & transitive include bloat
+./buildlens includes examples/include_demo
 ```
 
 ## Roadmap
@@ -98,7 +102,7 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 - [x] Terminal, JSON, and standalone HTML reports
 - [x] Build-to-build regression diffing & CI gate (`buildlens diff`)
 - [x] MSVC `/Bt+` and GCC `-ftime-report` support
-- [ ] `compile_commands.json` include-graph fan-out analysis
+- [x] `compile_commands.json` include-graph fan-out analysis
 - [ ] Homebrew / Scoop / vcpkg packaging
 
 ## Contributing & Security
