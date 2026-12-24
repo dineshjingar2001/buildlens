@@ -2,6 +2,16 @@
 
 All notable changes to **buildlens** are documented in this file.
 
+## [0.4.0] - 2026-12-24
+
+### Added
+- `buildlens includes <compile_commands.json|dir>` subcommand for zero-dependency `compile_commands.json` include-graph fan-out analysis.
+- Ranks headers by **rebuild blast radius** (% of translation units transitively affected) and **transitive include bloat**, with text bar-chart and JSON (`--format json`) output.
+- Runnable sample fixture under `examples/include_demo/` and unit tests covering `command` strings, `arguments` arrays, and recursive `#include` resolution.
+
+### Changed
+- Split macOS CI into a dedicated `.github/workflows/macos-ci.yml` workflow so the primary `CI` badge stays reliable across Ubuntu and Windows.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
