@@ -6,6 +6,8 @@
 
 A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and catching build-time regressions in CI from Ninja `.ninja_log` and Clang `-ftime-trace` files.
 
+![buildlens HTML Report Preview](docs/html-report-preview.png)
+
 ## Features
 
 - **Zero external dependencies:** Pure C++20 standard library; ships as a single native binary.
