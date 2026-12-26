@@ -61,12 +61,26 @@ Top Regressions (Slower):
 ### Prebuilt Binaries
 Download the latest Linux, macOS, or Windows archive from the [Releases](https://github.com/dineshjingar2001/buildlens/releases) page.
 
-### Build with CMake
+### Package Managers (Scoop, Homebrew, vcpkg)
+
+```bash
+# Windows (Scoop)
+scoop install https://raw.githubusercontent.com/dineshjingar2001/buildlens/main/packaging/scoop/buildlens.json
+
+# macOS / Linux (Homebrew)
+brew install --formula https://raw.githubusercontent.com/dineshjingar2001/buildlens/main/packaging/homebrew/buildlens.rb
+
+# vcpkg (overlay port)
+vcpkg install buildlens --overlay-ports=./packaging/vcpkg
+```
+
+### Build & Install with CMake
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
+cmake --install build
 ```
 
 ### Build directly with `g++` (no CMake required)
@@ -103,7 +117,7 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 - [x] Build-to-build regression diffing & CI gate (`buildlens diff`)
 - [x] MSVC `/Bt+` and GCC `-ftime-report` support
 - [x] `compile_commands.json` include-graph fan-out analysis
-- [ ] Homebrew / Scoop / vcpkg packaging
+- [x] Homebrew / Scoop / vcpkg packaging & CMake install rules
 
 ## Contributing & Security
 

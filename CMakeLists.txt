@@ -37,3 +37,15 @@ if (BUILDLENS_BUILD_TESTS)
     target_link_libraries(buildlens_tests PRIVATE buildlens_core)
     add_test(NAME buildlens_unit_tests COMMAND buildlens_tests)
 endif()
+
+include(GNUInstallDirs)
+
+install(TARGETS buildlens buildlens_core
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+
+install(DIRECTORY include/
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)

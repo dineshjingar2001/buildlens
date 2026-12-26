@@ -1,0 +1,13 @@
+{
+  "name": "buildlens",
+  "version": "0.4.0",
+  "description": "Fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks, include graphs, and CI regressions.",
+  "homepage": "https://github.com/dineshjingar2001/buildlens",
+  "license": "MIT",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}
