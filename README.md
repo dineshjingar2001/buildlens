@@ -17,7 +17,8 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and c
 - **GCC `-ftime-report` & MSVC `/Bt+` support:** Parses compiler phase breakdowns (parsing, template instantiation, codegen, `c1xx.dll` / `c2.dll`) directly from `.log` / `.txt` build outputs.
 - **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch per-target slowdowns and enforce CI regression gates (`--fail-on-regression <pct>`).
 - **Include-graph fan-out analysis:** Parses `compile_commands.json` (`buildlens includes <dir>`) to rank headers by rebuild blast radius (% of TUs affected) and transitive `#include` bloat.
-- **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), and standalone HTML reports (`--html report.html`).
+- **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), standalone HTML reports (`--html report.html`), and **Perfetto / Chrome Tracing** timelines (`--chrome-trace timeline.json`).
+- **Serial bottleneck detection:** Sweep-line analysis identifies targets that ran alone and starved CPU cores.
 
 ## Example Output
 
@@ -101,9 +102,10 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 # Analyze a specific .ninja_log file and show top 15 slowest targets
 ./buildlens ./build/.ninja_log --top 15
 
-# Export JSON or a standalone HTML report
+# Export JSON, standalone HTML report, or Perfetto/Chrome trace timeline
 ./buildlens ./examples --format json
 ./buildlens ./examples --html report.html
+./buildlens ./examples --chrome-trace timeline.json
 
 # Compare two builds and fail CI if wall-clock build time regresses by > 10%
 ./buildlens diff examples/sample.ninja_log examples/sample_after.ninja_log --fail-on-regression 10

@@ -83,6 +83,7 @@ std::string render_text_report(const AnalysisReport& report) {
     oss << "  Targets analyzed  : " << report.total_targets << "\n";
     oss << "  Wall-clock time   : " << format_duration_ms(static_cast<double>(report.wall_time_ms)) << "\n";
     oss << "  Cumulative CPU    : " << format_duration_ms(static_cast<double>(report.cumulative_cpu_ms)) << "\n";
+    oss << "  Serial-only time  : " << format_duration_ms(static_cast<double>(report.total_serial_ms)) << "\n";
     oss << "  Avg parallelism   : " << std::fixed << std::setprecision(2) << report.parallelism_ratio << "x\n";
     oss << "  Time-trace files  : " << report.trace_files_parsed << "\n";
 
@@ -96,6 +97,19 @@ std::string render_text_report(const AnalysisReport& report) {
                 << "[" << make_bar(dur, max_dur) << "] "
                 << std::setw(9) << format_duration_ms(dur) << "  "
                 << truncate_left(t.output, 52) << "\n";
+        }
+    }
+
+    if (!report.serial_bottlenecks.empty()) {
+        oss << "\nTop Serial Bottlenecks (Ran Alone / Core Starvation):\n";
+        const auto max_ex = static_cast<double>(report.serial_bottlenecks.front().exclusive_ms);
+        for (std::size_t i = 0; i < report.serial_bottlenecks.size(); ++i) {
+            const auto& sb = report.serial_bottlenecks[i];
+            const auto ex = static_cast<double>(sb.exclusive_ms);
+            oss << "  " << std::setw(2) << (i + 1) << ". "
+                << "[" << make_bar(ex, max_ex) << "] "
+                << std::setw(9) << format_duration_ms(ex) << " alone  "
+                << truncate_left(sb.output, 46) << "\n";
         }
     }
 
@@ -151,6 +165,7 @@ std::string render_json_report(const AnalysisReport& report) {
     oss << "    \"total_targets\": " << report.total_targets << ",\n";
     oss << "    \"wall_time_ms\": " << report.wall_time_ms << ",\n";
     oss << "    \"cumulative_cpu_ms\": " << report.cumulative_cpu_ms << ",\n";
+    oss << "    \"total_serial_ms\": " << report.total_serial_ms << ",\n";
     oss << "    \"parallelism_ratio\": " << std::fixed << std::setprecision(2) << report.parallelism_ratio << ",\n";
     oss << "    \"trace_files_parsed\": " << report.trace_files_parsed << "\n";
     oss << "  },\n";
@@ -161,6 +176,16 @@ std::string render_json_report(const AnalysisReport& report) {
         oss << "    {\"output\": \"" << escape_json(t.output)
             << "\", \"duration_ms\": " << t.duration_ms() << "}"
             << (i + 1 < report.slowest_targets.size() ? "," : "") << "\n";
+    }
+    oss << "  ],\n";
+
+    oss << "  \"serial_bottlenecks\": [\n";
+    for (std::size_t i = 0; i < report.serial_bottlenecks.size(); ++i) {
+        const auto& sb = report.serial_bottlenecks[i];
+        oss << "    {\"output\": \"" << escape_json(sb.output)
+            << "\", \"exclusive_ms\": " << sb.exclusive_ms
+            << ", \"total_ms\": " << sb.total_ms << "}"
+            << (i + 1 < report.serial_bottlenecks.size() ? "," : "") << "\n";
     }
     oss << "  ],\n";
 
@@ -298,6 +323,52 @@ std::string render_html_report(const AnalysisReport& report) {
     }
 
     oss << "</div>\n</body>\n</html>\n";
+    return oss.str();
+}
+
+std::string render_chrome_trace_json(const std::vector<BuildEntry>& entries) {
+    // Sort by start time and assign greedy worker lanes (tid = 1, 2, ...)
+    std::vector<const BuildEntry*> sorted;
+    sorted.reserve(entries.size());
+    for (const auto& e : entries) {
+        if (e.end_ms > e.start_ms) {
+            sorted.push_back(&e);
+        }
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const BuildEntry* a, const BuildEntry* b) {
+        if (a->start_ms != b->start_ms) {
+            return a->start_ms < b->start_ms;
+        }
+        return a->end_ms < b->end_ms;
+    });
+
+    std::vector<std::uint64_t> lane_end_ms;
+    std::ostringstream oss;
+    oss << "{\"traceEvents\":[\n";
+
+    for (std::size_t i = 0; i < sorted.size(); ++i) {
+        const BuildEntry* e = sorted[i];
+        std::size_t lane = lane_end_ms.size();
+        for (std::size_t l = 0; l < lane_end_ms.size(); ++l) {
+            if (lane_end_ms[l] <= e->start_ms) {
+                lane = l;
+                lane_end_ms[l] = e->end_ms;
+                break;
+            }
+        }
+        if (lane == lane_end_ms.size()) {
+            lane_end_ms.push_back(e->end_ms);
+        }
+
+        const std::uint64_t ts_us = e->start_ms * 1000ULL;
+        const std::uint64_t dur_us = e->duration_ms() * 1000ULL;
+        oss << "  {\"name\":\"" << escape_json(e->output)
+            << "\",\"cat\":\"build\",\"ph\":\"X\",\"pid\":1,\"tid\":" << (lane + 1)
+            << ",\"ts\":" << ts_us << ",\"dur\":" << dur_us << "}"
+            << (i + 1 < sorted.size() ? "," : "") << "\n";
+    }
+
+    oss << "]}\n";
     return oss.str();
 }
 

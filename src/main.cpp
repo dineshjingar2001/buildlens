@@ -31,7 +31,8 @@ void print_usage() {
         << "  --top <N>                   Show top N bottlenecks (default: 10)\n"
         << "  --min-ms <N>                Ignore items faster than N milliseconds (default: 0)\n"
         << "  --format <text|json>        Output format to stdout (default: text)\n"
-        << "  --html <file>               Write a standalone HTML report to <file>\n\n"
+        << "  --html <file>               Write a standalone HTML report to <file>\n"
+        << "  --chrome-trace <file>       Export Chrome/Perfetto timeline JSON to <file>\n\n"
         << "Diff Options:\n"
         << "  --top <N>                   Show top N regressions/improvements (default: 10)\n"
         << "  --threshold-ms <N>          Ignore target deltas smaller than N ms (default: 0)\n"
@@ -273,6 +274,8 @@ int main(int argc, char* argv[]) {
             }
         } else if (arg == "--html" && i + 1 < argc) {
             opts.html_output_path = argv[++i];
+        } else if (arg == "--chrome-trace" && i + 1 < argc) {
+            opts.chrome_trace_output_path = argv[++i];
         } else if (!arg.empty() && arg[0] != '-') {
             opts.input_path = arg;
         } else {
@@ -358,6 +361,16 @@ int main(int argc, char* argv[]) {
             }
             out << buildlens::render_html_report(report);
             std::cerr << "Wrote HTML report to " << opts.html_output_path << "\n";
+        }
+
+        if (!opts.chrome_trace_output_path.empty()) {
+            std::ofstream out(opts.chrome_trace_output_path);
+            if (!out) {
+                std::cerr << "Error: failed to write Chrome trace to " << opts.chrome_trace_output_path << "\n";
+                return 1;
+            }
+            out << buildlens::render_chrome_trace_json(ninja_entries);
+            std::cerr << "Wrote Chrome/Perfetto trace to " << opts.chrome_trace_output_path << "\n";
         }
     } catch (const std::exception& ex) {
         std::cerr << "Error: " << ex.what() << "\n";

@@ -211,6 +211,29 @@ void test_include_graph_analyzer() {
     ++g_passed;
 }
 
+void test_serial_bottlenecks_and_chrome_trace() {
+    std::vector<buildlens::BuildEntry> entries{
+        {0, 1000, 1, "a.o", "h1"},       // alone [0, 500) -> 500ms
+        {500, 2000, 2, "b.o", "h2"},     // overlaps a.o [500, 1000), alone [1000, 2000) -> 1000ms
+        {2000, 3500, 3, "link", "h3"},   // alone [2000, 3500) -> 1500ms
+    };
+
+    const auto report = buildlens::analyze_build(entries, {}, 0, 5, 0);
+    expect(report.total_serial_ms == 3000, "Total serial-only time should be 3000ms");
+    expect(report.serial_bottlenecks.size() == 3, "Should identify 3 serial bottlenecks");
+    expect(report.serial_bottlenecks[0].output == "link", "Top serial bottleneck should be link");
+    expect(report.serial_bottlenecks[0].exclusive_ms == 1500, "link exclusive_ms should be 1500ms");
+
+    const auto text = buildlens::render_text_report(report);
+    expect(text.find("Top Serial Bottlenecks") != std::string::npos, "Text report missing serial bottlenecks");
+
+    const auto trace_json = buildlens::render_chrome_trace_json(entries);
+    expect(trace_json.find("\"traceEvents\"") != std::string::npos, "Chrome trace missing traceEvents");
+    expect(trace_json.find("\"tid\":2") != std::string::npos, "Overlapping entry should pack into lane 2");
+    expect(trace_json.find("\"name\":\"link\"") != std::string::npos, "Chrome trace missing link event");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -221,6 +244,7 @@ int main() {
         test_diff_builds();
         test_compiler_report_parsers();
         test_include_graph_analyzer();
+        test_serial_bottlenecks_and_chrome_trace();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

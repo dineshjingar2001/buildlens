@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace buildlens {
@@ -42,6 +43,82 @@ std::uint64_t compute_active_wall_time_ms(const std::vector<BuildEntry>& entries
     }
     total_wall_ms += (cur_end - cur_start);
     return total_wall_ms;
+}
+
+/// Computes how many milliseconds each target ran completely alone (parallelism == 1),
+/// starving all other CPU cores.
+void compute_serial_bottlenecks(
+    const std::vector<BuildEntry>& entries,
+    std::size_t top_n,
+    std::uint64_t min_ms,
+    std::uint64_t& total_serial_ms_out,
+    std::vector<SerialBottleneck>& out) {
+    total_serial_ms_out = 0;
+    out.clear();
+    if (entries.empty()) {
+        return;
+    }
+
+    struct SweepEvent {
+        std::uint64_t time_ms;
+        int delta; // -1 for end (processed before +1 start at same timestamp), +1 for start
+        std::size_t idx;
+    };
+
+    std::vector<SweepEvent> events;
+    events.reserve(entries.size() * 2);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        if (entries[i].end_ms > entries[i].start_ms) {
+            events.push_back({entries[i].start_ms, +1, i});
+            events.push_back({entries[i].end_ms, -1, i});
+        }
+    }
+    if (events.empty()) {
+        return;
+    }
+
+    std::sort(events.begin(), events.end(), [](const SweepEvent& a, const SweepEvent& b) {
+        if (a.time_ms != b.time_ms) {
+            return a.time_ms < b.time_ms;
+        }
+        return a.delta < b.delta;
+    });
+
+    std::unordered_set<std::size_t> active;
+    std::vector<std::uint64_t> exclusive_ms(entries.size(), 0);
+    std::uint64_t prev_time = events.front().time_ms;
+
+    for (const auto& ev : events) {
+        if (ev.time_ms > prev_time && active.size() == 1) {
+            const std::uint64_t span = ev.time_ms - prev_time;
+            const std::size_t sole_idx = *active.begin();
+            exclusive_ms[sole_idx] += span;
+            total_serial_ms_out += span;
+        }
+        if (ev.delta > 0) {
+            active.insert(ev.idx);
+        } else {
+            active.erase(ev.idx);
+        }
+        prev_time = ev.time_ms;
+    }
+
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        if (exclusive_ms[i] > 0 && exclusive_ms[i] >= min_ms) {
+            out.push_back({entries[i].output, exclusive_ms[i], entries[i].duration_ms()});
+        }
+    }
+
+    std::sort(out.begin(), out.end(), [](const SerialBottleneck& a, const SerialBottleneck& b) {
+        if (a.exclusive_ms != b.exclusive_ms) {
+            return a.exclusive_ms > b.exclusive_ms;
+        }
+        return a.output < b.output;
+    });
+
+    if (out.size() > top_n) {
+        out.resize(top_n);
+    }
 }
 
 std::vector<AggregatedStat> finalize_stats(
@@ -110,6 +187,9 @@ AnalysisReport analyze_build(
         filtered_targets.resize(top_n);
     }
     report.slowest_targets = std::move(filtered_targets);
+
+    compute_serial_bottlenecks(
+        ninja_entries, top_n, min_ms, report.total_serial_ms, report.serial_bottlenecks);
 
     std::unordered_map<std::string, AggregatedStat> header_map;
     std::unordered_map<std::string, AggregatedStat> template_map;

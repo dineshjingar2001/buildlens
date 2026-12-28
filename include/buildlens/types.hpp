@@ -33,13 +33,21 @@ struct AggregatedStat {
     std::size_t count = 0;
 };
 
+struct SerialBottleneck {
+    std::string output;
+    std::uint64_t exclusive_ms = 0;
+    std::uint64_t total_ms = 0;
+};
+
 struct AnalysisReport {
     std::size_t total_targets = 0;
     std::uint64_t wall_time_ms = 0;
     std::uint64_t cumulative_cpu_ms = 0;
+    std::uint64_t total_serial_ms = 0;
     double parallelism_ratio = 0.0;
 
     std::vector<BuildEntry> slowest_targets;
+    std::vector<SerialBottleneck> serial_bottlenecks;
     std::vector<AggregatedStat> slowest_headers;
     std::vector<AggregatedStat> slowest_templates;
     std::vector<AggregatedStat> slowest_phases;
@@ -58,6 +66,7 @@ struct CliOptions {
     std::uint64_t min_ms = 0;
     OutputFormat format = OutputFormat::Text;
     std::filesystem::path html_output_path;
+    std::filesystem::path chrome_trace_output_path;
 };
 
 } // namespace buildlens
