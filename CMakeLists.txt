@@ -13,6 +13,7 @@ add_library(buildlens_core STATIC
     src/time_trace_parser.cpp
     src/compiler_report_parser.cpp
     src/include_graph.cpp
+    src/critical_path.cpp
     src/analyzer.cpp
     src/diff.cpp
     src/reporter.cpp

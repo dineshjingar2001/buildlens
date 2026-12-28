@@ -20,7 +20,7 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and c
 - **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch per-target slowdowns and enforce CI regression gates (`--fail-on-regression <pct>`).
 - **Include-graph fan-out analysis:** Parses `compile_commands.json` (`buildlens includes <dir>`) to rank headers by rebuild blast radius (% of TUs affected) and transitive `#include` bloat.
 - **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), native GitHub Actions annotations (`--format github`), standalone HTML reports (`--html report.html`), and **Perfetto / Chrome Tracing** timelines (`--chrome-trace timeline.json`).
-- **Serial bottleneck detection:** Sweep-line analysis identifies targets that ran alone and starved CPU cores.
+- **Serial bottleneck & critical-path DAG analysis:** Sweep-line analysis identifies targets starving CPU cores, and `buildlens critical-path` parses `build.ninja` + `.ninja_log` to compute the exact infinite-core minimum build time chain.
 
 ## Example Output
 
@@ -114,6 +114,9 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 
 # Analyze compile_commands.json for header blast radius & transitive include bloat
 ./buildlens includes examples/include_demo
+
+# Compute the exact build.ninja dependency critical path (infinite-core build floor)
+./buildlens critical-path --ninja examples/build.ninja --log examples/sample.ninja_log
 ```
 
 ## GitHub Action (PR Comments & CI Gate)

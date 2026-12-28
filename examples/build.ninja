@@ -1,0 +1,9 @@
+# Sample Ninja build graph matching examples/sample.ninja_log
+build src/utils/string_pool.cpp.o: cxx src/utils/string_pool.cpp
+build src/core/job_system.cpp.o: cxx src/core/job_system.cpp | src/utils/string_pool.cpp.o
+build src/physics/rigid_body_solver.cpp.o: cxx src/physics/rigid_body_solver.cpp | src/core/job_system.cpp.o
+build src/renderer/vulkan_pipeline.cpp.o: cxx src/renderer/vulkan_pipeline.cpp
+build src/scene/gltf_loader.cpp.o: cxx src/scene/gltf_loader.cpp
+build src/audio/dsp_mixer.cpp.o: cxx src/audio/dsp_mixer.cpp | src/scene/gltf_loader.cpp.o
+build src/scripting/lua_bindings.cpp.o: cxx src/scripting/lua_bindings.cpp | src/renderer/vulkan_pipeline.cpp.o
+build bin/app_engine: link src/physics/rigid_body_solver.cpp.o src/scripting/lua_bindings.cpp.o src/audio/dsp_mixer.cpp.o

@@ -1,5 +1,6 @@
 #include "buildlens/analyzer.hpp"
 #include "buildlens/compiler_report_parser.hpp"
+#include "buildlens/critical_path.hpp"
 #include "buildlens/diff.hpp"
 #include "buildlens/include_graph.hpp"
 #include "buildlens/ninja_log_parser.hpp"
@@ -277,6 +278,34 @@ void test_utf16_and_bom_decoding() {
     ++g_passed;
 }
 
+void test_ninja_critical_path() {
+    const std::string ninja =
+        "build a.o: cxx a.cpp\n"
+        "build b.o: cxx b.cpp | a.o\n"
+        "build c.o: cxx c.cpp\n"
+        "build app: link b.o c.o\n";
+    const auto edges = buildlens::parse_build_ninja_edges(ninja);
+    expect(edges.size() == 4, "Should parse 4 build.ninja nodes");
+
+    std::vector<buildlens::BuildEntry> entries{
+        {0, 1000, 1, "a.o", "h1"},
+        {1000, 4000, 2, "b.o", "h2"},
+        {0, 2000, 3, "c.o", "h3"},
+        {4000, 5000, 4, "app", "h4"},
+    };
+    const auto cp = buildlens::compute_critical_path(edges, entries);
+    expect(cp.critical_path_ms == 5000, "Critical path a.o(1s)->b.o(3s)->app(1s) should be 5000ms");
+    expect(cp.chain.size() == 3, "Critical path chain should have 3 nodes");
+    expect(cp.chain[0].output == "a.o" && cp.chain[1].output == "b.o" && cp.chain[2].output == "app",
+           "Critical path node order mismatch");
+
+    const auto text = buildlens::render_critical_path_text(cp);
+    expect(text.find("Ninja Critical-Path Analysis") != std::string::npos, "Critical path text header mismatch");
+    const auto json = buildlens::render_critical_path_json(cp);
+    expect(json.find("\"critical_path_ms\": 5000") != std::string::npos, "Critical path JSON mismatch");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -290,6 +319,7 @@ int main() {
         test_serial_bottlenecks_and_chrome_trace();
         test_github_annotations();
         test_utf16_and_bom_decoding();
+        test_ninja_critical_path();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

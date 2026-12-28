@@ -1,5 +1,6 @@
 #include "buildlens/analyzer.hpp"
 #include "buildlens/compiler_report_parser.hpp"
+#include "buildlens/critical_path.hpp"
 #include "buildlens/diff.hpp"
 #include "buildlens/include_graph.hpp"
 #include "buildlens/ninja_log_parser.hpp"
@@ -24,7 +25,8 @@ void print_usage() {
         << "Usage:\n"
         << "  buildlens <path> [options]\n"
         << "  buildlens diff <before> <after> [options]\n"
-        << "  buildlens includes <compile_commands.json|dir> [options]\n\n"
+        << "  buildlens includes <compile_commands.json|dir> [options]\n"
+        << "  buildlens critical-path <build_dir> [options]\n\n"
         << "Analyze Options:\n"
         << "  <path>                      Path to a .ninja_log, Clang -ftime-trace .json,\n"
         << "                              or a build directory containing them.\n"
@@ -43,6 +45,10 @@ void print_usage() {
         << "  --top <N>                   Show top N headers by blast radius/bloat (default: 10)\n"
         << "  --format <text|json>        Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML include-graph report to <file>\n\n"
+        << "Critical-Path Options:\n"
+        << "  --ninja <file>              Path to build.ninja (default: <build_dir>/build.ninja)\n"
+        << "  --log <file>                Path to .ninja_log (default: <build_dir>/.ninja_log)\n"
+        << "  --format <text|json>        Output format to stdout (default: text)\n\n"
         << "General:\n"
         << "  -v, --version               Print version and exit\n"
         << "  -h, --help                  Print this help message\n";
@@ -236,6 +242,73 @@ int run_includes_command(int argc, char* argv[]) {
     return 0;
 }
 
+int run_critical_path_command(int argc, char* argv[]) {
+    std::filesystem::path dir_path;
+    std::filesystem::path ninja_file;
+    std::filesystem::path log_file;
+    buildlens::OutputFormat format = buildlens::OutputFormat::Text;
+
+    for (int i = 2; i < argc; ++i) {
+        const std::string_view arg(argv[i]);
+        if (arg == "-h" || arg == "--help") {
+            print_usage();
+            return 0;
+        }
+        if (arg == "--ninja" && i + 1 < argc) {
+            ninja_file = argv[++i];
+        } else if (arg == "--log" && i + 1 < argc) {
+            log_file = argv[++i];
+        } else if (arg == "--format" && i + 1 < argc) {
+            const std::string_view fmt(argv[++i]);
+            if (fmt == "json") {
+                format = buildlens::OutputFormat::Json;
+            } else if (fmt == "text") {
+                format = buildlens::OutputFormat::Text;
+            } else {
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
+                return 1;
+            }
+        } else if (!arg.empty() && arg[0] != '-') {
+            dir_path = arg;
+        } else {
+            std::cerr << "Error: unrecognized argument '" << arg << "'\n";
+            return 1;
+        }
+    }
+
+    if (ninja_file.empty() && !dir_path.empty()) {
+        ninja_file = dir_path / "build.ninja";
+    }
+    if (log_file.empty() && !dir_path.empty()) {
+        log_file = dir_path / ".ninja_log";
+    }
+
+    if (ninja_file.empty() || !std::filesystem::exists(ninja_file)) {
+        std::cerr << "Error: build.ninja not found: " << ninja_file << "\n";
+        return 1;
+    }
+    if (log_file.empty() || !std::filesystem::exists(log_file)) {
+        std::cerr << "Error: .ninja_log not found: " << log_file << "\n";
+        return 1;
+    }
+
+    try {
+        const auto edges = buildlens::parse_build_ninja_file(ninja_file);
+        const auto entries = buildlens::parse_ninja_log_file(log_file);
+        const auto report = buildlens::compute_critical_path(edges, entries);
+        if (format == buildlens::OutputFormat::Json) {
+            std::cout << buildlens::render_critical_path_json(report);
+        } else {
+            std::cout << buildlens::render_critical_path_text(report);
+        }
+    } catch (const std::exception& ex) {
+        std::cerr << "Error: " << ex.what() << "\n";
+        return 1;
+    }
+
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -249,6 +322,9 @@ int main(int argc, char* argv[]) {
     }
     if (std::string_view(argv[1]) == "includes") {
         return run_includes_command(argc, argv);
+    }
+    if (std::string_view(argv[1]) == "critical-path") {
+        return run_critical_path_command(argc, argv);
     }
 
     buildlens::CliOptions opts;
