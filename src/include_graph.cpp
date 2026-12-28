@@ -245,6 +245,21 @@ std::string escape_json(const std::string& s) {
     return out;
 }
 
+std::string escape_html(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (char c : s) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            default: out.push_back(c); break;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 std::vector<CompileCommand> parse_compile_commands_json(
@@ -585,6 +600,76 @@ std::string render_include_graph_json(const IncludeGraphReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_include_graph_html(const IncludeGraphReport& report) {
+    std::ostringstream oss;
+    oss << R"(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>buildlens Include-Graph Report</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; }
+  .container { max-width: 960px; margin: 0 auto; }
+  h1 { color: #38bdf8; margin-bottom: 0.5rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+  .card { background: #1e293b; border-radius: 10px; padding: 1rem 1.25rem; border: 1px solid #334155; }
+  .card .label { font-size: 0.85rem; color: #94a3b8; }
+  .card .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; color: #f8fafc; }
+  section { background: #1e293b; border-radius: 10px; padding: 1.25rem; margin-top: 1.5rem; border: 1px solid #334155; }
+  h2 { margin-top: 0; font-size: 1.15rem; color: #7dd3fc; }
+  .row { display: grid; grid-template-columns: 1fr 180px 140px; gap: 0.75rem; align-items: center; padding: 0.45rem 0; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+  .row:last-child { border-bottom: none; }
+  .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-bg { background: #0f172a; height: 10px; border-radius: 5px; overflow: hidden; }
+  .bar-fill { background: linear-gradient(90deg, #38bdf8, #818cf8); height: 100%; border-radius: 5px; }
+  .dur { text-align: right; font-family: ui-monospace, monospace; color: #cbd5e1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>buildlens Include-Graph Fan-Out</h1>
+  <div class="cards">
+    <div class="card"><div class="label">Translation Units</div><div class="value">)"
+        << report.total_tus << R"(</div></div>
+    <div class="card"><div class="label">Unique Headers</div><div class="value">)"
+        << report.unique_headers << R"(</div></div>
+    <div class="card"><div class="label">Include Edges</div><div class="value">)"
+        << report.total_include_edges << R"(</div></div>
+  </div>
+)";
+
+    if (!report.highest_blast_radius.empty()) {
+        oss << "  <section><h2>Highest Blast-Radius Headers</h2>\n";
+        const double max_tus = static_cast<double>(report.highest_blast_radius.front().included_by_tus);
+        for (const auto& h : report.highest_blast_radius) {
+            const double pct = max_tus > 0.0 ? (static_cast<double>(h.included_by_tus) / max_tus) * 100.0 : 0.0;
+            oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(h.header) << "\">"
+                << escape_html(h.header) << "</div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width:"
+                << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur\">"
+                << h.included_by_tus << "/" << report.total_tus << " ("
+                << std::fixed << std::setprecision(0) << h.blast_radius_pct << "%)</div></div>\n";
+        }
+        oss << "  </section>\n";
+    }
+
+    if (!report.most_bloated_headers.empty()) {
+        oss << "  <section><h2>Heaviest Headers (Transitive Includes)</h2>\n";
+        const double max_tr = static_cast<double>(report.most_bloated_headers.front().transitive_includes);
+        for (const auto& h : report.most_bloated_headers) {
+            const double pct = max_tr > 0.0 ? (static_cast<double>(h.transitive_includes) / max_tr) * 100.0 : 0.0;
+            oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(h.header) << "\">"
+                << escape_html(h.header) << "</div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width:"
+                << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur\">"
+                << h.transitive_includes << " (" << h.direct_includes << " direct)</div></div>\n";
+        }
+        oss << "  </section>\n";
+    }
+
+    oss << "</div>\n</body>\n</html>\n";
     return oss.str();
 }
 

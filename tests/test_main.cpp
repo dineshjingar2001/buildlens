@@ -121,6 +121,8 @@ void test_diff_builds() {
 
     const auto json = buildlens::render_diff_json_report(diff);
     expect(json.find("\"added_targets\": 1") != std::string::npos, "Diff JSON missing added_targets");
+    const auto html = buildlens::render_diff_html_report(diff);
+    expect(html.find("buildlens Regression Diff") != std::string::npos, "Diff HTML missing heading");
     ++g_passed;
 }
 
@@ -202,6 +204,8 @@ void test_include_graph_analyzer() {
     expect(text.find("Include-Graph Fan-Out Report") != std::string::npos, "Text report header mismatch");
     const auto json = buildlens::render_include_graph_json(report);
     expect(json.find("\"highest_blast_radius\"") != std::string::npos, "JSON report missing highest_blast_radius");
+    const auto html = buildlens::render_include_graph_html(report);
+    expect(html.find("buildlens Include-Graph Fan-Out") != std::string::npos, "Include-graph HTML missing heading");
 
     fs::remove_all(tmp_dir);
     ++g_passed;

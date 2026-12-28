@@ -36,10 +36,12 @@ void print_usage() {
         << "  --top <N>                   Show top N regressions/improvements (default: 10)\n"
         << "  --threshold-ms <N>          Ignore target deltas smaller than N ms (default: 0)\n"
         << "  --fail-on-regression <pct>  Exit with code 2 if wall-clock regresses > pct%\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n\n"
+        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --html <file>               Write a standalone HTML diff report to <file>\n\n"
         << "Includes Options:\n"
         << "  --top <N>                   Show top N headers by blast radius/bloat (default: 10)\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n\n"
+        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --html <file>               Write a standalone HTML include-graph report to <file>\n\n"
         << "General:\n"
         << "  -v, --version               Print version and exit\n"
         << "  -h, --help                  Print this help message\n";
@@ -74,6 +76,7 @@ int run_diff_command(int argc, char* argv[]) {
     std::uint64_t threshold_ms = 0;
     std::optional<double> fail_on_regression_pct;
     buildlens::OutputFormat format = buildlens::OutputFormat::Text;
+    std::filesystem::path html_output_path;
 
     for (int i = 2; i < argc; ++i) {
         const std::string_view arg(argv[i]);
@@ -97,6 +100,8 @@ int run_diff_command(int argc, char* argv[]) {
                 std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
                 return 1;
             }
+        } else if (arg == "--html" && i + 1 < argc) {
+            html_output_path = argv[++i];
         } else if (!arg.empty() && arg[0] != '-') {
             positional.emplace_back(arg);
         } else {
@@ -128,6 +133,16 @@ int run_diff_command(int argc, char* argv[]) {
             std::cout << buildlens::render_diff_text_report(report);
         }
 
+        if (!html_output_path.empty()) {
+            std::ofstream out(html_output_path);
+            if (!out) {
+                std::cerr << "Error: failed to write HTML report to " << html_output_path << "\n";
+                return 1;
+            }
+            out << buildlens::render_diff_html_report(report);
+            std::cerr << "Wrote HTML diff report to " << html_output_path << "\n";
+        }
+
         if (fail_on_regression_pct.has_value() && report.wall_delta_pct > *fail_on_regression_pct) {
             std::cerr << "Regression gate failed: wall-clock build time increased by "
                       << report.wall_delta_pct << "% (threshold: "
@@ -146,6 +161,7 @@ int run_includes_command(int argc, char* argv[]) {
     std::filesystem::path input_path;
     std::size_t top_n = 10;
     buildlens::OutputFormat format = buildlens::OutputFormat::Text;
+    std::filesystem::path html_output_path;
 
     for (int i = 2; i < argc; ++i) {
         const std::string_view arg(argv[i]);
@@ -165,6 +181,8 @@ int run_includes_command(int argc, char* argv[]) {
                 std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
                 return 1;
             }
+        } else if (arg == "--html" && i + 1 < argc) {
+            html_output_path = argv[++i];
         } else if (!arg.empty() && arg[0] != '-') {
             input_path = arg;
         } else {
@@ -194,6 +212,16 @@ int run_includes_command(int argc, char* argv[]) {
             std::cout << buildlens::render_include_graph_json(report);
         } else {
             std::cout << buildlens::render_include_graph_text(report);
+        }
+
+        if (!html_output_path.empty()) {
+            std::ofstream out(html_output_path);
+            if (!out) {
+                std::cerr << "Error: failed to write HTML report to " << html_output_path << "\n";
+                return 1;
+            }
+            out << buildlens::render_include_graph_html(report);
+            std::cerr << "Wrote HTML include-graph report to " << html_output_path << "\n";
         }
     } catch (const std::exception& ex) {
         std::cerr << "Error: " << ex.what() << "\n";

@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/dineshjingar2001/buildlens/actions/workflows/ci.yml/badge.svg)](https://github.com/dineshjingar2001/buildlens/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/dineshjingar2001/buildlens)](https://github.com/dineshjingar2001/buildlens/releases)
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-buildlens-blue?logo=github)](https://github.com/marketplace/actions/buildlens-c-build-analyzer)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and catching build-time regressions in CI from Ninja `.ninja_log` and Clang `-ftime-trace` files.
@@ -117,7 +118,7 @@ Drop `buildlens` directly into any C++ GitHub Actions workflow to post build bot
 
 ```yaml
 - name: Check C++ build-time regressions
-  uses: dineshjingar2001/buildlens@v0.5.0
+  uses: dineshjingar2001/buildlens@v0.5.1
   with:
     mode: diff
     before-path: baseline/.ninja_log

@@ -46,5 +46,6 @@ struct DiffReport {
 
 [[nodiscard]] std::string render_diff_text_report(const DiffReport& report);
 [[nodiscard]] std::string render_diff_json_report(const DiffReport& report);
+[[nodiscard]] std::string render_diff_html_report(const DiffReport& report);
 
 } // namespace buildlens

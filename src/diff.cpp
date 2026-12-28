@@ -56,6 +56,21 @@ std::string escape_json(const std::string& s) {
     return out;
 }
 
+std::string escape_html(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (char c : s) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            default: out.push_back(c); break;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 DiffReport diff_builds(
@@ -234,6 +249,85 @@ std::string render_diff_json_report(const DiffReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_diff_html_report(const DiffReport& report) {
+    std::ostringstream oss;
+    const char* wall_cls = report.wall_delta_ms > 0 ? "neg" : "pos";
+    const char* cpu_cls = report.cpu_delta_ms > 0 ? "neg" : "pos";
+
+    oss << R"(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>buildlens Diff Report</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; }
+  .container { max-width: 960px; margin: 0 auto; }
+  h1 { color: #38bdf8; margin-bottom: 0.5rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+  .card { background: #1e293b; border-radius: 10px; padding: 1rem 1.25rem; border: 1px solid #334155; }
+  .card .label { font-size: 0.85rem; color: #94a3b8; }
+  .card .value { font-size: 1.35rem; font-weight: 700; margin-top: 0.25rem; color: #f8fafc; }
+  .neg { color: #f87171 !important; }
+  .pos { color: #4ade80 !important; }
+  section { background: #1e293b; border-radius: 10px; padding: 1.25rem; margin-top: 1.5rem; border: 1px solid #334155; }
+  h2 { margin-top: 0; font-size: 1.15rem; color: #7dd3fc; }
+  .row { display: grid; grid-template-columns: 1fr 160px 150px; gap: 0.75rem; align-items: center; padding: 0.45rem 0; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+  .row:last-child { border-bottom: none; }
+  .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-bg { background: #0f172a; height: 10px; border-radius: 5px; overflow: hidden; }
+  .bar-reg { background: linear-gradient(90deg, #f87171, #ef4444); height: 100%; border-radius: 5px; }
+  .bar-imp { background: linear-gradient(90deg, #4ade80, #22c55e); height: 100%; border-radius: 5px; }
+  .dur { text-align: right; font-family: ui-monospace, monospace; color: #cbd5e1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>buildlens Regression Diff</h1>
+  <div class="cards">
+    <div class="card"><div class="label">Wall-Clock Delta</div><div class="value )" << wall_cls << R"(">)"
+        << format_signed_ms(report.wall_delta_ms) << " (" << std::showpos << std::fixed << std::setprecision(1)
+        << report.wall_delta_pct << std::noshowpos << R"(%)</div></div>
+    <div class="card"><div class="label">Cumulative CPU Delta</div><div class="value )" << cpu_cls << R"(">)"
+        << format_signed_ms(report.cpu_delta_ms) << " (" << std::showpos << std::fixed << std::setprecision(1)
+        << report.cpu_delta_pct << std::noshowpos << R"(%)</div></div>
+    <div class="card"><div class="label">Targets Compared</div><div class="value">)"
+        << report.common_targets << " (+" << report.added_targets << " / -" << report.removed_targets << R"()</div></div>
+  </div>
+)";
+
+    if (!report.regressions.empty()) {
+        oss << "  <section><h2>Top Regressions (Slower)</h2>\n";
+        const double max_delta = static_cast<double>(report.regressions.front().delta_ms);
+        for (const auto& r : report.regressions) {
+            const double pct = max_delta > 0.0 ? (static_cast<double>(r.delta_ms) / max_delta) * 100.0 : 0.0;
+            oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(r.output) << "\">"
+                << escape_html(r.output) << "</div><div class=\"bar-bg\"><div class=\"bar-reg\" style=\"width:"
+                << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur neg\">"
+                << format_signed_ms(r.delta_ms) << " (" << std::showpos << std::fixed << std::setprecision(1)
+                << r.delta_pct << std::noshowpos << "%)</div></div>\n";
+        }
+        oss << "  </section>\n";
+    }
+
+    if (!report.improvements.empty()) {
+        oss << "  <section><h2>Top Improvements (Faster)</h2>\n";
+        const double max_delta = std::abs(static_cast<double>(report.improvements.front().delta_ms));
+        for (const auto& imp : report.improvements) {
+            const double pct = max_delta > 0.0 ? (std::abs(static_cast<double>(imp.delta_ms)) / max_delta) * 100.0 : 0.0;
+            oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(imp.output) << "\">"
+                << escape_html(imp.output) << "</div><div class=\"bar-bg\"><div class=\"bar-imp\" style=\"width:"
+                << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur pos\">"
+                << format_signed_ms(imp.delta_ms) << " (" << std::showpos << std::fixed << std::setprecision(1)
+                << imp.delta_pct << std::noshowpos << "%)</div></div>\n";
+        }
+        oss << "  </section>\n";
+    }
+
+    oss << "</div>\n</body>\n</html>\n";
     return oss.str();
 }
 
