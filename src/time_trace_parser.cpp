@@ -1,9 +1,8 @@
 #include "buildlens/time_trace_parser.hpp"
+#include "buildlens/text_encoding.hpp"
 
 #include <cctype>
 #include <charconv>
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 
 namespace buildlens {
@@ -230,13 +229,7 @@ std::vector<TraceEvent> parse_time_trace_json(
 }
 
 std::vector<TraceEvent> parse_time_trace_file(const std::filesystem::path& path) {
-    std::ifstream file(path);
-    if (!file) {
-        throw std::runtime_error("Failed to open time-trace file: " + path.string());
-    }
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-    return parse_time_trace_json(buffer.str(), path.filename().string());
+    return parse_time_trace_json(read_text_file_utf8(path), path.filename().string());
 }
 
 } // namespace buildlens

@@ -1,4 +1,5 @@
 #include "buildlens/include_graph.hpp"
+#include "buildlens/text_encoding.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -366,13 +367,7 @@ std::vector<CompileCommand> parse_compile_commands_json(
 }
 
 std::vector<CompileCommand> parse_compile_commands_file(const std::filesystem::path& path) {
-    std::ifstream file(path);
-    if (!file) {
-        throw std::runtime_error("Failed to open compile_commands.json: " + path.string());
-    }
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-    return parse_compile_commands_json(buffer.str(), path.parent_path());
+    return parse_compile_commands_json(read_text_file_utf8(path), path.parent_path());
 }
 
 IncludeGraphReport analyze_include_graph(

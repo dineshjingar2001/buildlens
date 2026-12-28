@@ -1,9 +1,10 @@
 #include "buildlens/compiler_report_parser.hpp"
+#include "buildlens/text_encoding.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <fstream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -217,11 +218,8 @@ CompilerReportResult parse_compiler_report_stream(
 }
 
 CompilerReportResult parse_compiler_report_file(const std::filesystem::path& path) {
-    std::ifstream file(path);
-    if (!file) {
-        throw std::runtime_error("Failed to open compiler report file: " + path.string());
-    }
-    return parse_compiler_report_stream(file, path.filename().string());
+    std::istringstream ss(read_text_file_utf8(path));
+    return parse_compiler_report_stream(ss, path.filename().string());
 }
 
 } // namespace buildlens

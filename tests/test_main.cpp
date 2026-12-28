@@ -4,6 +4,7 @@
 #include "buildlens/include_graph.hpp"
 #include "buildlens/ninja_log_parser.hpp"
 #include "buildlens/reporter.hpp"
+#include "buildlens/text_encoding.hpp"
 #include "buildlens/time_trace_parser.hpp"
 
 #include <cmath>
@@ -250,6 +251,32 @@ void test_github_annotations() {
     ++g_passed;
 }
 
+void test_utf16_and_bom_decoding() {
+    // UTF-8 BOM stripping
+    const std::string utf8_bom = std::string("\xEF\xBB\xBF") + "hello";
+    expect(buildlens::decode_text_bytes(utf8_bom) == "hello", "Should strip UTF-8 BOM");
+
+    // UTF-16LE BOM (as produced by Windows PowerShell 2> redirection)
+    const std::string ascii_line =
+        " phase parsing                      :   1.42 ( 41%)   0.18 ( 35%)   1.60 ( 40%)   48210 kB ( 62%)\r\n";
+    std::string utf16le;
+    utf16le.push_back(static_cast<char>(0xFF));
+    utf16le.push_back(static_cast<char>(0xFE));
+    for (char c : ascii_line) {
+        utf16le.push_back(c);
+        utf16le.push_back('\0');
+    }
+
+    const auto decoded = buildlens::decode_text_bytes(utf16le);
+    expect(decoded == ascii_line, "UTF-16LE decoding mismatch");
+
+    std::istringstream ss(decoded);
+    const auto parsed = buildlens::parse_compiler_report_stream(ss, "ps_gcc.log");
+    expect(parsed.phase_events.size() == 1, "Should parse GCC phase from decoded UTF-16LE");
+    expect(parsed.phase_events[0].duration_us == 1600000, "Decoded GCC wall time mismatch");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -262,6 +289,7 @@ int main() {
         test_include_graph_analyzer();
         test_serial_bottlenecks_and_chrome_trace();
         test_github_annotations();
+        test_utf16_and_bom_decoding();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

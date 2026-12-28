@@ -1,7 +1,8 @@
 #include "buildlens/ninja_log_parser.hpp"
+#include "buildlens/text_encoding.hpp"
 
 #include <charconv>
-#include <fstream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -83,11 +84,8 @@ std::vector<BuildEntry> parse_ninja_log_stream(std::istream& input) {
 }
 
 std::vector<BuildEntry> parse_ninja_log_file(const std::filesystem::path& path) {
-    std::ifstream file(path);
-    if (!file) {
-        throw std::runtime_error("Failed to open Ninja log file: " + path.string());
-    }
-    return parse_ninja_log_stream(file);
+    std::istringstream ss(read_text_file_utf8(path));
+    return parse_ninja_log_stream(ss);
 }
 
 } // namespace buildlens
