@@ -1,0 +1,181 @@
+name: 'buildlens C++ Build Analyzer'
+description: 'Analyze C++ build bottlenecks (.ninja_log, -ftime-trace, GCC/MSVC), include graphs, and post build-time regression diffs on PRs.'
+author: 'dineshjingar2001'
+
+branding:
+  icon: 'activity'
+  color: 'blue'
+
+inputs:
+  mode:
+    description: 'Execution mode: analyze, diff, or includes'
+    required: false
+    default: 'analyze'
+  path:
+    description: 'Path to .ninja_log, Clang trace, GCC/MSVC log, compile_commands.json, or build directory (or "after" path in diff mode)'
+    required: false
+    default: 'build'
+  before-path:
+    description: 'Baseline .ninja_log or build directory (required when mode is diff)'
+    required: false
+    default: ''
+  top:
+    description: 'Number of top bottlenecks/regressions to display'
+    required: false
+    default: '10'
+  fail-on-regression:
+    description: 'Fail with exit code 2 if wall-clock build time regresses by more than this percentage (diff mode only)'
+    required: false
+    default: ''
+  version:
+    description: 'buildlens release version to download (e.g. v0.4.0 or latest)'
+    required: false
+    default: 'latest'
+  comment-on-pr:
+    description: 'Post or update a pull request comment with the buildlens report when running on pull_request events'
+    required: false
+    default: 'true'
+
+outputs:
+  report:
+    description: 'Generated buildlens text report'
+    value: ${{ steps.run-buildlens.outputs.report }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Download buildlens binary
+      shell: bash
+      env:
+        BL_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        mkdir -p "${RUNNER_TEMP}/buildlens-bin"
+        case "${RUNNER_OS}" in
+          Linux)
+            ASSET="buildlens-linux-x86_64.tar.gz"
+            DIR="buildlens-linux-x86_64"
+            BIN="buildlens"
+            ;;
+          macOS)
+            ASSET="buildlens-macos-arm64.tar.gz"
+            DIR="buildlens-macos-arm64"
+            BIN="buildlens"
+            ;;
+          Windows)
+            ASSET="buildlens-windows-x86_64.zip"
+            DIR="buildlens-windows-x86_64"
+            BIN="buildlens.exe"
+            ;;
+          *)
+            echo "Unsupported runner OS: ${RUNNER_OS}" >&2
+            exit 1
+            ;;
+        esac
+
+        if [ "${BL_VERSION}" = "latest" ]; then
+          URL="https://github.com/dineshjingar2001/buildlens/releases/latest/download/${ASSET}"
+        else
+          URL="https://github.com/dineshjingar2001/buildlens/releases/download/${BL_VERSION}/${ASSET}"
+        fi
+
+        echo "Downloading ${URL}..."
+        curl -fsSL "${URL}" -o "${RUNNER_TEMP}/${ASSET}"
+
+        if [ "${RUNNER_OS}" = "Windows" ]; then
+          unzip -oq "${RUNNER_TEMP}/${ASSET}" -d "${RUNNER_TEMP}/buildlens-bin"
+        else
+          tar -xzf "${RUNNER_TEMP}/${ASSET}" -C "${RUNNER_TEMP}/buildlens-bin"
+          chmod +x "${RUNNER_TEMP}/buildlens-bin/${DIR}/${BIN}"
+        fi
+
+        echo "${RUNNER_TEMP}/buildlens-bin/${DIR}" >> "${GITHUB_PATH}"
+
+    - name: Run buildlens
+      id: run-buildlens
+      shell: bash
+      env:
+        BL_MODE: ${{ inputs.mode }}
+        BL_PATH: ${{ inputs.path }}
+        BL_BEFORE: ${{ inputs.before-path }}
+        BL_TOP: ${{ inputs.top }}
+        BL_FAIL_PCT: ${{ inputs.fail-on-regression }}
+      run: |
+        set +e
+        REPORT_FILE="${RUNNER_TEMP}/buildlens_report.txt"
+        case "${BL_MODE}" in
+          analyze)
+            buildlens "${BL_PATH}" --top "${BL_TOP}" > "${REPORT_FILE}" 2>&1
+            EXIT_CODE=$?
+            ;;
+          diff)
+            if [ -z "${BL_BEFORE}" ]; then
+              echo "Error: 'before-path' input is required when mode is 'diff'." >&2
+              exit 1
+            fi
+            if [ -n "${BL_FAIL_PCT}" ]; then
+              buildlens diff "${BL_BEFORE}" "${BL_PATH}" --top "${BL_TOP}" --fail-on-regression "${BL_FAIL_PCT}" > "${REPORT_FILE}" 2>&1
+            else
+              buildlens diff "${BL_BEFORE}" "${BL_PATH}" --top "${BL_TOP}" > "${REPORT_FILE}" 2>&1
+            fi
+            EXIT_CODE=$?
+            ;;
+          includes)
+            buildlens includes "${BL_PATH}" --top "${BL_TOP}" > "${REPORT_FILE}" 2>&1
+            EXIT_CODE=$?
+            ;;
+          *)
+            echo "Error: unknown mode '${BL_MODE}'. Expected analyze, diff, or includes." >&2
+            exit 1
+            ;;
+        esac
+
+        cat "${REPORT_FILE}"
+
+        {
+          echo "### buildlens (${BL_MODE})"
+          echo '```text'
+          cat "${REPORT_FILE}"
+          echo '```'
+        } >> "${GITHUB_STEP_SUMMARY}"
+
+        {
+          echo "report<<BUILDLENS_EOF"
+          cat "${REPORT_FILE}"
+          echo "BUILDLENS_EOF"
+        } >> "${GITHUB_OUTPUT}"
+
+        echo "exit_code=${EXIT_CODE}" >> "${GITHUB_OUTPUT}"
+
+    - name: Comment on Pull Request
+      if: ${{ inputs.comment-on-pr == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BL_MODE: ${{ inputs.mode }}
+      run: |
+        set -euo pipefail
+        BODY_FILE="${RUNNER_TEMP}/buildlens_pr_comment.md"
+        {
+          echo "<!-- buildlens-report -->"
+          echo "### buildlens Report (\`${BL_MODE}\`)"
+          echo '```text'
+          cat "${RUNNER_TEMP}/buildlens_report.txt"
+          echo '```'
+          echo "_Generated by [buildlens](https://github.com/dineshjingar2001/buildlens)_"
+        } > "${BODY_FILE}"
+
+        gh pr comment "${{ github.event.pull_request.number }}" \
+          --repo "${{ github.repository }}" \
+          --body-file "${BODY_FILE}" \
+          --edit-last || \
+        gh pr comment "${{ github.event.pull_request.number }}" \
+          --repo "${{ github.repository }}" \
+          --body-file "${BODY_FILE}"
+
+    - name: Enforce buildlens exit code
+      shell: bash
+      env:
+        BL_EXIT_CODE: ${{ steps.run-buildlens.outputs.exit_code }}
+      run: |
+        exit "${BL_EXIT_CODE}"

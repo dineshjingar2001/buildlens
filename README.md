@@ -111,6 +111,23 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 ./buildlens includes examples/include_demo
 ```
 
+## GitHub Action (PR Comments & CI Gate)
+
+Drop `buildlens` directly into any C++ GitHub Actions workflow to post build bottleneck reports or regression diffs on pull requests and fail CI if build times regress:
+
+```yaml
+- name: Check C++ build-time regressions
+  uses: dineshjingar2001/buildlens@v0.5.0
+  with:
+    mode: diff
+    before-path: baseline/.ninja_log
+    path: build/.ninja_log
+    fail-on-regression: 10
+    comment-on-pr: true
+```
+
+Supported `mode` values: `analyze` (default), `diff`, and `includes`. Reports are also written automatically to the GitHub Actions Job Summary.
+
 ## Roadmap
 
 - [x] Ninja `.ninja_log` v5/v6 parser & active parallelism metrics
