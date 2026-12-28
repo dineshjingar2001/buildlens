@@ -73,6 +73,20 @@ std::string escape_html(const std::string& s) {
     return out;
 }
 
+std::string escape_gha_data(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (char c : s) {
+        switch (c) {
+            case '%': out += "%25"; break;
+            case '\r': out += "%0D"; break;
+            case '\n': out += "%0A"; break;
+            default: out.push_back(c); break;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 std::string render_text_report(const AnalysisReport& report) {
@@ -323,6 +337,37 @@ std::string render_html_report(const AnalysisReport& report) {
     }
 
     oss << "</div>\n</body>\n</html>\n";
+    return oss.str();
+}
+
+std::string render_github_annotations(const AnalysisReport& report) {
+    std::ostringstream oss;
+    oss << "::notice title=buildlens Summary::Targets: " << report.total_targets
+        << " | Wall-clock: " << format_duration_ms(static_cast<double>(report.wall_time_ms))
+        << " | CPU: " << format_duration_ms(static_cast<double>(report.cumulative_cpu_ms))
+        << " | Serial-only: " << format_duration_ms(static_cast<double>(report.total_serial_ms))
+        << " | Parallelism: " << std::fixed << std::setprecision(2) << report.parallelism_ratio << "x\n";
+
+    for (const auto& t : report.slowest_targets) {
+        oss << "::warning title=Slow Build Target::"
+            << escape_gha_data(t.output) << " took "
+            << format_duration_ms(static_cast<double>(t.duration_ms())) << "\n";
+    }
+
+    for (const auto& sb : report.serial_bottlenecks) {
+        oss << "::warning title=Serial Bottleneck::"
+            << escape_gha_data(sb.output) << " ran alone for "
+            << format_duration_ms(static_cast<double>(sb.exclusive_ms))
+            << " (starving CPU cores)\n";
+    }
+
+    for (const auto& h : report.slowest_headers) {
+        const double total_ms = static_cast<double>(h.total_us) / 1000.0;
+        oss << "::warning title=Expensive Header::"
+            << escape_gha_data(h.name) << " cost " << format_duration_ms(total_ms)
+            << " across " << h.count << " includes\n";
+    }
+
     return oss.str();
 }
 

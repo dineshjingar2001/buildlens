@@ -30,14 +30,14 @@ void print_usage() {
         << "                              or a build directory containing them.\n"
         << "  --top <N>                   Show top N bottlenecks (default: 10)\n"
         << "  --min-ms <N>                Ignore items faster than N milliseconds (default: 0)\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --format <text|json|github> Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML report to <file>\n"
         << "  --chrome-trace <file>       Export Chrome/Perfetto timeline JSON to <file>\n\n"
         << "Diff Options:\n"
         << "  --top <N>                   Show top N regressions/improvements (default: 10)\n"
         << "  --threshold-ms <N>          Ignore target deltas smaller than N ms (default: 0)\n"
         << "  --fail-on-regression <pct>  Exit with code 2 if wall-clock regresses > pct%\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --format <text|json|github> Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML diff report to <file>\n\n"
         << "Includes Options:\n"
         << "  --top <N>                   Show top N headers by blast radius/bloat (default: 10)\n"
@@ -97,8 +97,10 @@ int run_diff_command(int argc, char* argv[]) {
                 format = buildlens::OutputFormat::Json;
             } else if (fmt == "text") {
                 format = buildlens::OutputFormat::Text;
+            } else if (fmt == "github") {
+                format = buildlens::OutputFormat::GitHub;
             } else {
-                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', or 'github'.\n";
                 return 1;
             }
         } else if (arg == "--html" && i + 1 < argc) {
@@ -130,6 +132,8 @@ int run_diff_command(int argc, char* argv[]) {
 
         if (format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_diff_json_report(report);
+        } else if (format == buildlens::OutputFormat::GitHub) {
+            std::cout << buildlens::render_diff_github_annotations(report);
         } else {
             std::cout << buildlens::render_diff_text_report(report);
         }
@@ -268,8 +272,10 @@ int main(int argc, char* argv[]) {
                 opts.format = buildlens::OutputFormat::Json;
             } else if (fmt == "text") {
                 opts.format = buildlens::OutputFormat::Text;
+            } else if (fmt == "github") {
+                opts.format = buildlens::OutputFormat::GitHub;
             } else {
-                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', or 'github'.\n";
                 return 1;
             }
         } else if (arg == "--html" && i + 1 < argc) {
@@ -349,6 +355,8 @@ int main(int argc, char* argv[]) {
 
         if (opts.format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_json_report(report);
+        } else if (opts.format == buildlens::OutputFormat::GitHub) {
+            std::cout << buildlens::render_github_annotations(report);
         } else {
             std::cout << buildlens::render_text_report(report);
         }

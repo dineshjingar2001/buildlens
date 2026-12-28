@@ -71,6 +71,20 @@ std::string escape_html(const std::string& s) {
     return out;
 }
 
+std::string escape_gha_data(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (char c : s) {
+        switch (c) {
+            case '%': out += "%25"; break;
+            case '\r': out += "%0D"; break;
+            case '\n': out += "%0A"; break;
+            default: out.push_back(c); break;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 DiffReport diff_builds(
@@ -328,6 +342,25 @@ std::string render_diff_html_report(const DiffReport& report) {
     }
 
     oss << "</div>\n</body>\n</html>\n";
+    return oss.str();
+}
+
+std::string render_diff_github_annotations(const DiffReport& report) {
+    std::ostringstream oss;
+    oss << "::notice title=buildlens Diff Summary::Wall-clock "
+        << format_ms(report.before_wall_ms) << " -> " << format_ms(report.after_wall_ms)
+        << " (" << format_signed_ms(report.wall_delta_ms) << ", "
+        << std::showpos << std::fixed << std::setprecision(1) << report.wall_delta_pct << std::noshowpos << "%25)"
+        << " | CPU " << format_signed_ms(report.cpu_delta_ms) << "\n";
+
+    for (const auto& r : report.regressions) {
+        oss << "::warning title=Build Time Regression::"
+            << escape_gha_data(r.output) << " slowed by "
+            << format_signed_ms(r.delta_ms) << " ("
+            << std::showpos << std::fixed << std::setprecision(1) << r.delta_pct << std::noshowpos << "%25): "
+            << format_ms(r.before_ms) << " -> " << format_ms(r.after_ms) << "\n";
+    }
+
     return oss.str();
 }
 

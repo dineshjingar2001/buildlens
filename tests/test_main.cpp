@@ -234,6 +234,22 @@ void test_serial_bottlenecks_and_chrome_trace() {
     ++g_passed;
 }
 
+void test_github_annotations() {
+    std::vector<buildlens::BuildEntry> before{{0, 1000, 1, "a.o", "h1"}};
+    std::vector<buildlens::BuildEntry> after{{0, 2500, 1, "a.o", "h1"}};
+    const auto report = buildlens::analyze_build(after, {{"Source", "heavy.hpp", 500000, "a.json"}}, 1, 5, 0);
+    const auto gha = buildlens::render_github_annotations(report);
+    expect(gha.find("::notice title=buildlens Summary::") != std::string::npos, "Missing GHA notice summary");
+    expect(gha.find("::warning title=Slow Build Target::a.o") != std::string::npos, "Missing GHA slow target warning");
+    expect(gha.find("::warning title=Expensive Header::heavy.hpp") != std::string::npos, "Missing GHA header warning");
+
+    const auto diff = buildlens::diff_builds(before, after, 5, 0);
+    const auto diff_gha = buildlens::render_diff_github_annotations(diff);
+    expect(diff_gha.find("::notice title=buildlens Diff Summary::") != std::string::npos, "Missing GHA diff notice");
+    expect(diff_gha.find("::warning title=Build Time Regression::a.o") != std::string::npos, "Missing GHA diff warning");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -245,6 +261,7 @@ int main() {
         test_compiler_report_parsers();
         test_include_graph_analyzer();
         test_serial_bottlenecks_and_chrome_trace();
+        test_github_annotations();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

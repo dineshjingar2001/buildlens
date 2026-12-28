@@ -57,7 +57,8 @@ struct AnalysisReport {
 
 enum class OutputFormat {
     Text,
-    Json
+    Json,
+    GitHub
 };
 
 struct CliOptions {

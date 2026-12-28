@@ -17,7 +17,7 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and c
 - **GCC `-ftime-report` & MSVC `/Bt+` support:** Parses compiler phase breakdowns (parsing, template instantiation, codegen, `c1xx.dll` / `c2.dll`) directly from `.log` / `.txt` build outputs.
 - **Build-to-build regression diffing:** Compare two builds (`buildlens diff before after`) to catch per-target slowdowns and enforce CI regression gates (`--fail-on-regression <pct>`).
 - **Include-graph fan-out analysis:** Parses `compile_commands.json` (`buildlens includes <dir>`) to rank headers by rebuild blast radius (% of TUs affected) and transitive `#include` bloat.
-- **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), standalone HTML reports (`--html report.html`), and **Perfetto / Chrome Tracing** timelines (`--chrome-trace timeline.json`).
+- **Multiple output formats:** Clean terminal tables with ASCII bar charts, machine-readable JSON (`--format json`), native GitHub Actions annotations (`--format github`), standalone HTML reports (`--html report.html`), and **Perfetto / Chrome Tracing** timelines (`--chrome-trace timeline.json`).
 - **Serial bottleneck detection:** Sweep-line analysis identifies targets that ran alone and starved CPU cores.
 
 ## Example Output
