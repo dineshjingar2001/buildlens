@@ -85,6 +85,22 @@ std::string escape_gha_data(const std::string& s) {
     return out;
 }
 
+std::string escape_csv(const std::string& s) {
+    if (s.find_first_of(",\"\r\n") == std::string::npos) {
+        return s;
+    }
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"') {
+            out += "\"\"";
+        } else {
+            out.push_back(c);
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
 } // namespace
 
 DiffReport diff_builds(
@@ -263,6 +279,20 @@ std::string render_diff_json_report(const DiffReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_diff_csv_report(const DiffReport& report) {
+    std::ostringstream oss;
+    oss << "kind,output,before_ms,after_ms,delta_ms,delta_pct\n";
+    for (const auto& r : report.regressions) {
+        oss << "regression," << escape_csv(r.output) << "," << r.before_ms << "," << r.after_ms
+            << "," << r.delta_ms << "," << std::fixed << std::setprecision(2) << r.delta_pct << "\n";
+    }
+    for (const auto& imp : report.improvements) {
+        oss << "improvement," << escape_csv(imp.output) << "," << imp.before_ms << "," << imp.after_ms
+            << "," << imp.delta_ms << "," << std::fixed << std::setprecision(2) << imp.delta_pct << "\n";
+    }
     return oss.str();
 }
 

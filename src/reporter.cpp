@@ -87,6 +87,22 @@ std::string escape_gha_data(const std::string& s) {
     return out;
 }
 
+std::string escape_csv(const std::string& s) {
+    if (s.find_first_of(",\"\r\n") == std::string::npos) {
+        return s;
+    }
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"') {
+            out += "\"\"";
+        } else {
+            out.push_back(c);
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
 } // namespace
 
 std::string render_text_report(const AnalysisReport& report) {
@@ -236,6 +252,30 @@ std::string render_json_report(const AnalysisReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_csv_report(const AnalysisReport& report) {
+    std::ostringstream oss;
+    oss << "category,name,duration_ms,count\n";
+    for (const auto& t : report.slowest_targets) {
+        oss << "target," << escape_csv(t.output) << "," << t.duration_ms() << ",1\n";
+    }
+    for (const auto& sb : report.serial_bottlenecks) {
+        oss << "serial_bottleneck," << escape_csv(sb.output) << "," << sb.exclusive_ms << ",1\n";
+    }
+    for (const auto& h : report.slowest_headers) {
+        oss << "header," << escape_csv(h.name) << "," << std::fixed << std::setprecision(2)
+            << (static_cast<double>(h.total_us) / 1000.0) << "," << h.count << "\n";
+    }
+    for (const auto& tmpl : report.slowest_templates) {
+        oss << "template," << escape_csv(tmpl.name) << "," << std::fixed << std::setprecision(2)
+            << (static_cast<double>(tmpl.total_us) / 1000.0) << "," << tmpl.count << "\n";
+    }
+    for (const auto& ph : report.slowest_phases) {
+        oss << "phase," << escape_csv(ph.name) << "," << std::fixed << std::setprecision(2)
+            << (static_cast<double>(ph.total_us) / 1000.0) << "," << ph.count << "\n";
+    }
     return oss.str();
 }
 

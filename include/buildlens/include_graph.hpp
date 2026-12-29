@@ -49,6 +49,7 @@ struct IncludeGraphReport {
 
 [[nodiscard]] std::string render_include_graph_text(const IncludeGraphReport& report);
 [[nodiscard]] std::string render_include_graph_json(const IncludeGraphReport& report);
+[[nodiscard]] std::string render_include_graph_csv(const IncludeGraphReport& report);
 [[nodiscard]] std::string render_include_graph_html(const IncludeGraphReport& report);
 
 } // namespace buildlens

@@ -33,9 +33,10 @@ void print_usage() {
         << "                              or a build directory containing them.\n"
         << "  --top <N>                   Show top N bottlenecks (default: 10)\n"
         << "  --min-ms <N>                Ignore items faster than N milliseconds (default: 0)\n"
+        << "  --fail-above-ms <N>         Exit with code 2 if wall-clock build time exceeds N ms\n"
         << "  --filter <substr>           Only include targets/headers matching <substr> (repeatable)\n"
         << "  --exclude <substr>          Exclude targets/headers matching <substr> (repeatable)\n"
-        << "  --format <text|json|github> Output format to stdout (default: text)\n"
+        << "  --format <text|json|csv|github> Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML report to <file>\n"
         << "  --chrome-trace <file>       Export Chrome/Perfetto timeline JSON to <file>\n\n"
         << "Diff Options:\n"
@@ -44,18 +45,18 @@ void print_usage() {
         << "  --filter <substr>           Only compare targets matching <substr> (repeatable)\n"
         << "  --exclude <substr>          Exclude targets matching <substr> (repeatable)\n"
         << "  --fail-on-regression <pct>  Exit with code 2 if wall-clock regresses > pct%\n"
-        << "  --format <text|json|github> Output format to stdout (default: text)\n"
+        << "  --format <text|json|csv|github> Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML diff report to <file>\n\n"
         << "Includes Options:\n"
         << "  --top <N>                   Show top N headers by blast radius/bloat (default: 10)\n"
         << "  --filter <substr>           Only show headers matching <substr> (repeatable)\n"
         << "  --exclude <substr>          Exclude headers matching <substr> (repeatable)\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --format <text|json|csv>    Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML include-graph report to <file>\n\n"
         << "Critical-Path Options:\n"
         << "  --ninja <file>              Path to build.ninja (default: <build_dir>/build.ninja)\n"
         << "  --log <file>                Path to .ninja_log (default: <build_dir>/.ninja_log)\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --format <text|json|csv>    Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML critical-path report to <file>\n\n"
         << "General:\n"
         << "  -v, --version               Print version and exit\n"
@@ -116,10 +117,12 @@ int run_diff_command(int argc, char* argv[]) {
                 format = buildlens::OutputFormat::Json;
             } else if (fmt == "text") {
                 format = buildlens::OutputFormat::Text;
+            } else if (fmt == "csv") {
+                format = buildlens::OutputFormat::Csv;
             } else if (fmt == "github") {
                 format = buildlens::OutputFormat::GitHub;
             } else {
-                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', or 'github'.\n";
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', 'csv', or 'github'.\n";
                 return 1;
             }
         } else if (arg == "--html" && i + 1 < argc) {
@@ -160,6 +163,8 @@ int run_diff_command(int argc, char* argv[]) {
 
         if (format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_diff_json_report(report);
+        } else if (format == buildlens::OutputFormat::Csv) {
+            std::cout << buildlens::render_diff_csv_report(report);
         } else if (format == buildlens::OutputFormat::GitHub) {
             std::cout << buildlens::render_diff_github_annotations(report);
         } else {
@@ -215,8 +220,10 @@ int run_includes_command(int argc, char* argv[]) {
                 format = buildlens::OutputFormat::Json;
             } else if (fmt == "text") {
                 format = buildlens::OutputFormat::Text;
+            } else if (fmt == "csv") {
+                format = buildlens::OutputFormat::Csv;
             } else {
-                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', or 'csv'.\n";
                 return 1;
             }
         } else if (arg == "--html" && i + 1 < argc) {
@@ -261,6 +268,8 @@ int run_includes_command(int argc, char* argv[]) {
         }
         if (format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_include_graph_json(report);
+        } else if (format == buildlens::OutputFormat::Csv) {
+            std::cout << buildlens::render_include_graph_csv(report);
         } else {
             std::cout << buildlens::render_include_graph_text(report);
         }
@@ -305,8 +314,10 @@ int run_critical_path_command(int argc, char* argv[]) {
                 format = buildlens::OutputFormat::Json;
             } else if (fmt == "text") {
                 format = buildlens::OutputFormat::Text;
+            } else if (fmt == "csv") {
+                format = buildlens::OutputFormat::Csv;
             } else {
-                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', or 'csv'.\n";
                 return 1;
             }
         } else if (arg == "--html" && i + 1 < argc) {
@@ -341,6 +352,8 @@ int run_critical_path_command(int argc, char* argv[]) {
         const auto report = buildlens::compute_critical_path(edges, entries);
         if (format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_critical_path_json(report);
+        } else if (format == buildlens::OutputFormat::Csv) {
+            std::cout << buildlens::render_critical_path_csv(report);
         } else {
             std::cout << buildlens::render_critical_path_text(report);
         }
@@ -395,6 +408,8 @@ int main(int argc, char* argv[]) {
             opts.top_n = static_cast<std::size_t>(std::stoull(argv[++i]));
         } else if (arg == "--min-ms" && i + 1 < argc) {
             opts.min_ms = std::stoull(argv[++i]);
+        } else if (arg == "--fail-above-ms" && i + 1 < argc) {
+            opts.fail_above_ms = std::stoull(argv[++i]);
         } else if (arg == "--filter" && i + 1 < argc) {
             opts.filter.include_patterns.emplace_back(argv[++i]);
         } else if (arg == "--exclude" && i + 1 < argc) {
@@ -405,10 +420,12 @@ int main(int argc, char* argv[]) {
                 opts.format = buildlens::OutputFormat::Json;
             } else if (fmt == "text") {
                 opts.format = buildlens::OutputFormat::Text;
+            } else if (fmt == "csv") {
+                opts.format = buildlens::OutputFormat::Csv;
             } else if (fmt == "github") {
                 opts.format = buildlens::OutputFormat::GitHub;
             } else {
-                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', or 'github'.\n";
+                std::cerr << "Error: unknown format '" << fmt << "'. Use 'text', 'json', 'csv', or 'github'.\n";
                 return 1;
             }
         } else if (arg == "--html" && i + 1 < argc) {
@@ -499,6 +516,8 @@ int main(int argc, char* argv[]) {
 
         if (opts.format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_json_report(report);
+        } else if (opts.format == buildlens::OutputFormat::Csv) {
+            std::cout << buildlens::render_csv_report(report);
         } else if (opts.format == buildlens::OutputFormat::GitHub) {
             std::cout << buildlens::render_github_annotations(report);
         } else {
@@ -523,6 +542,12 @@ int main(int argc, char* argv[]) {
             }
             out << buildlens::render_chrome_trace_json(ninja_entries);
             std::cerr << "Wrote Chrome/Perfetto trace to " << opts.chrome_trace_output_path << "\n";
+        }
+
+        if (opts.fail_above_ms.has_value() && report.wall_time_ms > *opts.fail_above_ms) {
+            std::cerr << "Budget gate failed: wall-clock build time " << report.wall_time_ms
+                      << "ms exceeded limit of " << *opts.fail_above_ms << "ms\n";
+            return 2;
         }
     } catch (const std::exception& ex) {
         std::cerr << "Error: " << ex.what() << "\n";

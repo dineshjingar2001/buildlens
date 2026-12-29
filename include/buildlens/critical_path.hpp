@@ -43,6 +43,7 @@ parse_build_ninja_file(const std::filesystem::path& path);
 
 [[nodiscard]] std::string render_critical_path_text(const CriticalPathReport& report);
 [[nodiscard]] std::string render_critical_path_json(const CriticalPathReport& report);
+[[nodiscard]] std::string render_critical_path_csv(const CriticalPathReport& report);
 [[nodiscard]] std::string render_critical_path_html(const CriticalPathReport& report);
 
 } // namespace buildlens

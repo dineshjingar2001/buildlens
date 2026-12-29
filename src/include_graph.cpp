@@ -261,6 +261,22 @@ std::string escape_html(const std::string& s) {
     return out;
 }
 
+std::string escape_csv(const std::string& s) {
+    if (s.find_first_of(",\"\r\n") == std::string::npos) {
+        return s;
+    }
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"') {
+            out += "\"\"";
+        } else {
+            out.push_back(c);
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
 } // namespace
 
 std::vector<CompileCommand> parse_compile_commands_json(
@@ -595,6 +611,17 @@ std::string render_include_graph_json(const IncludeGraphReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_include_graph_csv(const IncludeGraphReport& report) {
+    std::ostringstream oss;
+    oss << "header,included_by_tus,blast_radius_pct,direct_includes,transitive_includes\n";
+    for (const auto& h : report.highest_blast_radius) {
+        oss << escape_csv(h.header) << "," << h.included_by_tus << ","
+            << std::fixed << std::setprecision(2) << h.blast_radius_pct << ","
+            << h.direct_includes << "," << h.transitive_includes << "\n";
+    }
     return oss.str();
 }
 

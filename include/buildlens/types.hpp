@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,7 +59,8 @@ struct AnalysisReport {
 enum class OutputFormat {
     Text,
     Json,
-    GitHub
+    GitHub,
+    Csv
 };
 
 struct PathFilter {
@@ -95,6 +97,7 @@ struct CliOptions {
     std::filesystem::path input_path;
     std::size_t top_n = 10;
     std::uint64_t min_ms = 0;
+    std::optional<std::uint64_t> fail_above_ms;
     OutputFormat format = OutputFormat::Text;
     std::filesystem::path html_output_path;
     std::filesystem::path chrome_trace_output_path;

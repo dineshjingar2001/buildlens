@@ -90,6 +90,22 @@ std::string escape_html(const std::string& s) {
     return out;
 }
 
+std::string escape_csv(const std::string& s) {
+    if (s.find_first_of(",\"\r\n") == std::string::npos) {
+        return s;
+    }
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"') {
+            out += "\"\"";
+        } else {
+            out.push_back(c);
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
 } // namespace
 
 std::unordered_map<std::string, std::vector<std::string>>
@@ -331,6 +347,16 @@ std::string render_critical_path_json(const CriticalPathReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_critical_path_csv(const CriticalPathReport& report) {
+    std::ostringstream oss;
+    oss << "step,output,duration_ms,cumulative_ms\n";
+    for (std::size_t i = 0; i < report.chain.size(); ++i) {
+        const auto& n = report.chain[i];
+        oss << (i + 1) << "," << escape_csv(n.output) << "," << n.duration_ms << "," << n.cumulative_ms << "\n";
+    }
     return oss.str();
 }
 

@@ -321,6 +321,26 @@ void test_path_filter() {
     ++g_passed;
 }
 
+void test_csv_reports() {
+    std::vector<buildlens::BuildEntry> before{{0, 1000, 1, "a.o", "h1"}};
+    std::vector<buildlens::BuildEntry> after{{0, 2500, 1, "a.o", "h1"}};
+    const auto report = buildlens::analyze_build(after, {{"Source", "a,b.hpp", 500000, "a.json"}}, 1, 5, 0);
+    const auto csv = buildlens::render_csv_report(report);
+    expect(csv.find("category,name,duration_ms,count\n") == 0, "CSV header mismatch");
+    expect(csv.find("target,a.o,2500,1") != std::string::npos, "CSV missing target row");
+    expect(csv.find("\"a,b.hpp\"") != std::string::npos, "CSV should quote commas per RFC 4180");
+
+    const auto diff = buildlens::diff_builds(before, after, 5, 0);
+    const auto diff_csv = buildlens::render_diff_csv_report(diff);
+    expect(diff_csv.find("regression,a.o,1000,2500,1500,") != std::string::npos, "Diff CSV mismatch");
+
+    buildlens::CriticalPathReport cp;
+    cp.chain.push_back({"a.o", 2500, 2500});
+    const auto cp_csv = buildlens::render_critical_path_csv(cp);
+    expect(cp_csv.find("1,a.o,2500,2500") != std::string::npos, "Critical-path CSV mismatch");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -336,6 +356,7 @@ int main() {
         test_utf16_and_bom_decoding();
         test_ninja_critical_path();
         test_path_filter();
+        test_csv_reports();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {
