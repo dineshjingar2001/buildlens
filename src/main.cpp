@@ -48,7 +48,8 @@ void print_usage() {
         << "Critical-Path Options:\n"
         << "  --ninja <file>              Path to build.ninja (default: <build_dir>/build.ninja)\n"
         << "  --log <file>                Path to .ninja_log (default: <build_dir>/.ninja_log)\n"
-        << "  --format <text|json>        Output format to stdout (default: text)\n\n"
+        << "  --format <text|json>        Output format to stdout (default: text)\n"
+        << "  --html <file>               Write a standalone HTML critical-path report to <file>\n\n"
         << "General:\n"
         << "  -v, --version               Print version and exit\n"
         << "  -h, --help                  Print this help message\n";
@@ -247,6 +248,7 @@ int run_critical_path_command(int argc, char* argv[]) {
     std::filesystem::path ninja_file;
     std::filesystem::path log_file;
     buildlens::OutputFormat format = buildlens::OutputFormat::Text;
+    std::filesystem::path html_output_path;
 
     for (int i = 2; i < argc; ++i) {
         const std::string_view arg(argv[i]);
@@ -268,6 +270,8 @@ int run_critical_path_command(int argc, char* argv[]) {
                 std::cerr << "Error: unknown format '" << fmt << "'. Use 'text' or 'json'.\n";
                 return 1;
             }
+        } else if (arg == "--html" && i + 1 < argc) {
+            html_output_path = argv[++i];
         } else if (!arg.empty() && arg[0] != '-') {
             dir_path = arg;
         } else {
@@ -300,6 +304,16 @@ int run_critical_path_command(int argc, char* argv[]) {
             std::cout << buildlens::render_critical_path_json(report);
         } else {
             std::cout << buildlens::render_critical_path_text(report);
+        }
+
+        if (!html_output_path.empty()) {
+            std::ofstream out(html_output_path);
+            if (!out) {
+                std::cerr << "Error: failed to write HTML report to " << html_output_path << "\n";
+                return 1;
+            }
+            out << buildlens::render_critical_path_html(report);
+            std::cerr << "Wrote HTML critical-path report to " << html_output_path << "\n";
         }
     } catch (const std::exception& ex) {
         std::cerr << "Error: " << ex.what() << "\n";

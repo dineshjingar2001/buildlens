@@ -303,6 +303,8 @@ void test_ninja_critical_path() {
     expect(text.find("Ninja Critical-Path Analysis") != std::string::npos, "Critical path text header mismatch");
     const auto json = buildlens::render_critical_path_json(cp);
     expect(json.find("\"critical_path_ms\": 5000") != std::string::npos, "Critical path JSON mismatch");
+    const auto html = buildlens::render_critical_path_html(cp);
+    expect(html.find("buildlens Ninja Critical-Path Analysis") != std::string::npos, "Critical path HTML missing heading");
     ++g_passed;
 }
 

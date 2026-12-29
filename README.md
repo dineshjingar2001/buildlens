@@ -134,7 +134,7 @@ Drop `buildlens` directly into any C++ GitHub Actions workflow to post build bot
     comment-on-pr: true
 ```
 
-Supported `mode` values: `analyze` (default), `diff`, and `includes`. Reports are also written automatically to the GitHub Actions Job Summary.
+Supported `mode` values: `analyze` (default), `diff`, `includes`, and `critical-path`. Reports are also written automatically to the GitHub Actions Job Summary.
 
 ## Roadmap
 

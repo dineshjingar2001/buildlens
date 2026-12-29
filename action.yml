@@ -8,7 +8,7 @@ branding:
 
 inputs:
   mode:
-    description: 'Execution mode: analyze, diff, or includes'
+    description: 'Execution mode: analyze, diff, includes, or critical-path'
     required: false
     default: 'analyze'
   path:
@@ -17,6 +17,14 @@ inputs:
     default: 'build'
   before-path:
     description: 'Baseline .ninja_log or build directory (required when mode is diff)'
+    required: false
+    default: ''
+  ninja-path:
+    description: 'Optional explicit path to build.ninja (critical-path mode)'
+    required: false
+    default: ''
+  log-path:
+    description: 'Optional explicit path to .ninja_log (critical-path mode)'
     required: false
     default: ''
   top:
@@ -98,6 +106,8 @@ runs:
         BL_MODE: ${{ inputs.mode }}
         BL_PATH: ${{ inputs.path }}
         BL_BEFORE: ${{ inputs.before-path }}
+        BL_NINJA: ${{ inputs.ninja-path }}
+        BL_LOG: ${{ inputs.log-path }}
         BL_TOP: ${{ inputs.top }}
         BL_FAIL_PCT: ${{ inputs.fail-on-regression }}
       run: |
@@ -124,8 +134,16 @@ runs:
             buildlens includes "${BL_PATH}" --top "${BL_TOP}" > "${REPORT_FILE}" 2>&1
             EXIT_CODE=$?
             ;;
+          critical-path)
+            if [ -n "${BL_NINJA}" ] && [ -n "${BL_LOG}" ]; then
+              buildlens critical-path --ninja "${BL_NINJA}" --log "${BL_LOG}" > "${REPORT_FILE}" 2>&1
+            else
+              buildlens critical-path "${BL_PATH}" > "${REPORT_FILE}" 2>&1
+            fi
+            EXIT_CODE=$?
+            ;;
           *)
-            echo "Error: unknown mode '${BL_MODE}'. Expected analyze, diff, or includes." >&2
+            echo "Error: unknown mode '${BL_MODE}'. Expected analyze, diff, includes, or critical-path." >&2
             exit 1
             ;;
         esac

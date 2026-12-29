@@ -75,6 +75,21 @@ std::string escape_json(const std::string& s) {
     return out;
 }
 
+std::string escape_html(const std::string& s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (char c : s) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            case '"': out += "&quot;"; break;
+            default: out.push_back(c); break;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 std::unordered_map<std::string, std::vector<std::string>>
@@ -316,6 +331,64 @@ std::string render_critical_path_json(const CriticalPathReport& report) {
     }
     oss << "  ]\n";
     oss << "}\n";
+    return oss.str();
+}
+
+std::string render_critical_path_html(const CriticalPathReport& report) {
+    std::ostringstream oss;
+    oss << R"(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>buildlens Critical-Path Report</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 2rem; }
+  .container { max-width: 960px; margin: 0 auto; }
+  h1 { color: #38bdf8; margin-bottom: 0.5rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+  .card { background: #1e293b; border-radius: 10px; padding: 1rem 1.25rem; border: 1px solid #334155; }
+  .card .label { font-size: 0.85rem; color: #94a3b8; }
+  .card .value { font-size: 1.4rem; font-weight: 700; margin-top: 0.25rem; color: #f8fafc; }
+  section { background: #1e293b; border-radius: 10px; padding: 1.25rem; margin-top: 1.5rem; border: 1px solid #334155; }
+  h2 { margin-top: 0; font-size: 1.15rem; color: #7dd3fc; }
+  .row { display: grid; grid-template-columns: 1fr 180px 150px; gap: 0.75rem; align-items: center; padding: 0.45rem 0; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+  .row:last-child { border-bottom: none; }
+  .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-bg { background: #0f172a; height: 10px; border-radius: 5px; overflow: hidden; }
+  .bar-fill { background: linear-gradient(90deg, #f59e0b, #ef4444); height: 100%; border-radius: 5px; }
+  .dur { text-align: right; font-family: ui-monospace, monospace; color: #cbd5e1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>buildlens Ninja Critical-Path Analysis</h1>
+  <div class="cards">
+    <div class="card"><div class="label">DAG Nodes / Edges</div><div class="value">)"
+        << report.graph_nodes << " / " << report.graph_edges << R"(</div></div>
+    <div class="card"><div class="label">Actual Wall-Clock</div><div class="value">)"
+        << format_ms(report.wall_time_ms) << R"(</div></div>
+    <div class="card"><div class="label">Critical Path Floor</div><div class="value">)"
+        << format_ms(report.critical_path_ms) << R"(</div></div>
+    <div class="card"><div class="label">Share of Wall-Clock</div><div class="value">)"
+        << std::fixed << std::setprecision(1) << report.critical_path_pct << R"(%</div></div>
+  </div>
+)";
+
+    if (!report.chain.empty()) {
+        oss << "  <section><h2>Critical Path Dependency Chain</h2>\n";
+        const double max_ms = static_cast<double>(report.critical_path_ms);
+        for (const auto& n : report.chain) {
+            const double pct = max_ms > 0.0 ? (static_cast<double>(n.duration_ms) / max_ms) * 100.0 : 0.0;
+            oss << "    <div class=\"row\"><div class=\"name\" title=\"" << escape_html(n.output) << "\">"
+                << escape_html(n.output) << "</div><div class=\"bar-bg\"><div class=\"bar-fill\" style=\"width:"
+                << std::fixed << std::setprecision(1) << pct << "%\"></div></div><div class=\"dur\">"
+                << format_ms(n.duration_ms) << " (cum " << format_ms(n.cumulative_ms) << ")</div></div>\n";
+        }
+        oss << "  </section>\n";
+    }
+
+    oss << "</div>\n</body>\n</html>\n";
     return oss.str();
 }
 
