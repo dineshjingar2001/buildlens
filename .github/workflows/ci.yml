@@ -55,3 +55,11 @@ jobs:
           mode: includes
           path: examples/include_demo
           comment-on-pr: 'false'
+
+      - name: Test action (critical-path mode)
+        uses: ./
+        with:
+          mode: critical-path
+          ninja-path: examples/build.ninja
+          log-path: examples/sample.ninja_log
+          comment-on-pr: 'false'

@@ -308,6 +308,19 @@ void test_ninja_critical_path() {
     ++g_passed;
 }
 
+void test_path_filter() {
+    buildlens::PathFilter f;
+    f.include_patterns = {"src/", "include/"};
+    f.exclude_patterns = {"third_party", "_deps"};
+
+    expect(f.matches("src/renderer/vulkan.cpp.o"), "Should match src/");
+    expect(f.matches("include/core.hpp"), "Should match include/");
+    expect(!f.matches("third_party/nlohmann/json.hpp"), "Should exclude third_party");
+    expect(!f.matches("src/third_party/foo.cpp.o"), "Exclude should override include");
+    expect(!f.matches("tests/unit.cpp.o"), "Should not match unmatched path when include_patterns set");
+    ++g_passed;
+}
+
 } // namespace
 
 int main() {
@@ -322,6 +335,7 @@ int main() {
         test_github_annotations();
         test_utf16_and_bom_decoding();
         test_ninja_critical_path();
+        test_path_filter();
         std::cout << "All " << g_passed << " test suites passed!\n";
         return 0;
     } catch (const std::exception& ex) {

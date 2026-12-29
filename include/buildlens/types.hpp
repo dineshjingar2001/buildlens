@@ -61,6 +61,36 @@ enum class OutputFormat {
     GitHub
 };
 
+struct PathFilter {
+    std::vector<std::string> include_patterns;
+    std::vector<std::string> exclude_patterns;
+
+    [[nodiscard]] bool empty() const noexcept {
+        return include_patterns.empty() && exclude_patterns.empty();
+    }
+
+    [[nodiscard]] bool matches(std::string_view value) const noexcept {
+        if (!include_patterns.empty()) {
+            bool any_match = false;
+            for (const auto& pat : include_patterns) {
+                if (value.find(pat) != std::string_view::npos) {
+                    any_match = true;
+                    break;
+                }
+            }
+            if (!any_match) {
+                return false;
+            }
+        }
+        for (const auto& pat : exclude_patterns) {
+            if (value.find(pat) != std::string_view::npos) {
+                return false;
+            }
+        }
+        return true;
+    }
+};
+
 struct CliOptions {
     std::filesystem::path input_path;
     std::size_t top_n = 10;
@@ -68,6 +98,7 @@ struct CliOptions {
     OutputFormat format = OutputFormat::Text;
     std::filesystem::path html_output_path;
     std::filesystem::path chrome_trace_output_path;
+    PathFilter filter;
 };
 
 } // namespace buildlens

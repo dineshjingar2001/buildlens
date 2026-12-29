@@ -7,6 +7,7 @@
 #include "buildlens/reporter.hpp"
 #include "buildlens/time_trace_parser.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -32,17 +33,23 @@ void print_usage() {
         << "                              or a build directory containing them.\n"
         << "  --top <N>                   Show top N bottlenecks (default: 10)\n"
         << "  --min-ms <N>                Ignore items faster than N milliseconds (default: 0)\n"
+        << "  --filter <substr>           Only include targets/headers matching <substr> (repeatable)\n"
+        << "  --exclude <substr>          Exclude targets/headers matching <substr> (repeatable)\n"
         << "  --format <text|json|github> Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML report to <file>\n"
         << "  --chrome-trace <file>       Export Chrome/Perfetto timeline JSON to <file>\n\n"
         << "Diff Options:\n"
         << "  --top <N>                   Show top N regressions/improvements (default: 10)\n"
         << "  --threshold-ms <N>          Ignore target deltas smaller than N ms (default: 0)\n"
+        << "  --filter <substr>           Only compare targets matching <substr> (repeatable)\n"
+        << "  --exclude <substr>          Exclude targets matching <substr> (repeatable)\n"
         << "  --fail-on-regression <pct>  Exit with code 2 if wall-clock regresses > pct%\n"
         << "  --format <text|json|github> Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML diff report to <file>\n\n"
         << "Includes Options:\n"
         << "  --top <N>                   Show top N headers by blast radius/bloat (default: 10)\n"
+        << "  --filter <substr>           Only show headers matching <substr> (repeatable)\n"
+        << "  --exclude <substr>          Exclude headers matching <substr> (repeatable)\n"
         << "  --format <text|json>        Output format to stdout (default: text)\n"
         << "  --html <file>               Write a standalone HTML include-graph report to <file>\n\n"
         << "Critical-Path Options:\n"
@@ -85,6 +92,7 @@ int run_diff_command(int argc, char* argv[]) {
     std::optional<double> fail_on_regression_pct;
     buildlens::OutputFormat format = buildlens::OutputFormat::Text;
     std::filesystem::path html_output_path;
+    buildlens::PathFilter filter;
 
     for (int i = 2; i < argc; ++i) {
         const std::string_view arg(argv[i]);
@@ -96,6 +104,10 @@ int run_diff_command(int argc, char* argv[]) {
             top_n = static_cast<std::size_t>(std::stoull(argv[++i]));
         } else if (arg == "--threshold-ms" && i + 1 < argc) {
             threshold_ms = std::stoull(argv[++i]);
+        } else if (arg == "--filter" && i + 1 < argc) {
+            filter.include_patterns.emplace_back(argv[++i]);
+        } else if (arg == "--exclude" && i + 1 < argc) {
+            filter.exclude_patterns.emplace_back(argv[++i]);
         } else if (arg == "--fail-on-regression" && i + 1 < argc) {
             fail_on_regression_pct = std::stod(argv[++i]);
         } else if (arg == "--format" && i + 1 < argc) {
@@ -133,8 +145,17 @@ int run_diff_command(int argc, char* argv[]) {
     }
 
     try {
-        const auto before_entries = load_ninja_entries(positional[0]);
-        const auto after_entries = load_ninja_entries(positional[1]);
+        auto before_entries = load_ninja_entries(positional[0]);
+        auto after_entries = load_ninja_entries(positional[1]);
+        if (!filter.empty()) {
+            auto prune = [&](std::vector<buildlens::BuildEntry>& vec) {
+                vec.erase(std::remove_if(vec.begin(), vec.end(),
+                                         [&](const buildlens::BuildEntry& e) { return !filter.matches(e.output); }),
+                          vec.end());
+            };
+            prune(before_entries);
+            prune(after_entries);
+        }
         const auto report = buildlens::diff_builds(before_entries, after_entries, top_n, threshold_ms);
 
         if (format == buildlens::OutputFormat::Json) {
@@ -174,6 +195,7 @@ int run_includes_command(int argc, char* argv[]) {
     std::size_t top_n = 10;
     buildlens::OutputFormat format = buildlens::OutputFormat::Text;
     std::filesystem::path html_output_path;
+    buildlens::PathFilter filter;
 
     for (int i = 2; i < argc; ++i) {
         const std::string_view arg(argv[i]);
@@ -183,6 +205,10 @@ int run_includes_command(int argc, char* argv[]) {
         }
         if (arg == "--top" && i + 1 < argc) {
             top_n = static_cast<std::size_t>(std::stoull(argv[++i]));
+        } else if (arg == "--filter" && i + 1 < argc) {
+            filter.include_patterns.emplace_back(argv[++i]);
+        } else if (arg == "--exclude" && i + 1 < argc) {
+            filter.exclude_patterns.emplace_back(argv[++i]);
         } else if (arg == "--format" && i + 1 < argc) {
             const std::string_view fmt(argv[++i]);
             if (fmt == "json") {
@@ -219,7 +245,20 @@ int run_includes_command(int argc, char* argv[]) {
 
     try {
         const auto commands = buildlens::parse_compile_commands_file(cc_path);
-        const auto report = buildlens::analyze_include_graph(commands, top_n);
+        const std::size_t scan_top = filter.empty() ? top_n : static_cast<std::size_t>(-1);
+        auto report = buildlens::analyze_include_graph(commands, scan_top);
+        if (!filter.empty()) {
+            auto prune_headers = [&](std::vector<buildlens::HeaderFanOutStat>& vec) {
+                vec.erase(std::remove_if(vec.begin(), vec.end(),
+                                         [&](const buildlens::HeaderFanOutStat& h) { return !filter.matches(h.header); }),
+                          vec.end());
+                if (vec.size() > top_n) {
+                    vec.resize(top_n);
+                }
+            };
+            prune_headers(report.highest_blast_radius);
+            prune_headers(report.most_bloated_headers);
+        }
         if (format == buildlens::OutputFormat::Json) {
             std::cout << buildlens::render_include_graph_json(report);
         } else {
@@ -356,6 +395,10 @@ int main(int argc, char* argv[]) {
             opts.top_n = static_cast<std::size_t>(std::stoull(argv[++i]));
         } else if (arg == "--min-ms" && i + 1 < argc) {
             opts.min_ms = std::stoull(argv[++i]);
+        } else if (arg == "--filter" && i + 1 < argc) {
+            opts.filter.include_patterns.emplace_back(argv[++i]);
+        } else if (arg == "--exclude" && i + 1 < argc) {
+            opts.filter.exclude_patterns.emplace_back(argv[++i]);
         } else if (arg == "--format" && i + 1 < argc) {
             const std::string_view fmt(argv[++i]);
             if (fmt == "json") {
@@ -438,6 +481,17 @@ int main(int argc, char* argv[]) {
                     }
                 }
             }
+        }
+
+        if (!opts.filter.empty()) {
+            ninja_entries.erase(
+                std::remove_if(ninja_entries.begin(), ninja_entries.end(),
+                               [&](const buildlens::BuildEntry& e) { return !opts.filter.matches(e.output); }),
+                ninja_entries.end());
+            trace_events.erase(
+                std::remove_if(trace_events.begin(), trace_events.end(),
+                               [&](const buildlens::TraceEvent& ev) { return !opts.filter.matches(ev.detail); }),
+                trace_events.end());
         }
 
         const auto report = buildlens::analyze_build(

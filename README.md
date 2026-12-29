@@ -101,8 +101,8 @@ g++ -std=c++20 -O2 -Iinclude src/ninja_log_parser.cpp src/time_trace_parser.cpp 
 # Analyze a build directory (auto-detects .ninja_log and Clang time-trace .json files)
 ./buildlens ./build
 
-# Analyze a specific .ninja_log file and show top 15 slowest targets
-./buildlens ./build/.ninja_log --top 15
+# Analyze a specific .ninja_log file and exclude third-party targets/headers
+./buildlens ./build --top 15 --exclude third_party --exclude _deps
 
 # Export JSON, standalone HTML report, or Perfetto/Chrome trace timeline
 ./buildlens ./examples --format json
