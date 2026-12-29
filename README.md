@@ -9,7 +9,10 @@ A fast, zero-dependency C++20 CLI tool for analyzing C++ build bottlenecks and c
 
 ![buildlens HTML Report Preview](docs/html-report-preview.png)
 
-> See the real-world case studies: **[`fmtlib/fmt`](docs/case-study-fmt.md)** and **[`nlohmann/json` vs. `fmt`](docs/case-study-nlohmann-json.md)** (include-graph blast radius & GCC `-ftime-report` phase breakdowns).
+> See the real-world C++ compile-time case studies:
+> - **[`spdlog` Header-Only vs. `SPDLOG_COMPILED_LIB`](docs/case-study-spdlog.md)** (`6.6x` / `-84.8%` faster per-TU builds; `-98.1%` GCC back-end codegen)
+> - **[`nlohmann/json` vs. `fmtlib/fmt`](docs/case-study-nlohmann-json.md)** (`6.5x` denser include graph & front-end parsing vs. back-end optimization)
+> - **[`fmtlib/fmt` Include-Graph & Phase Profile](docs/case-study-fmt.md)** (include-graph blast radius & GCC `-ftime-report` breakdown)
 
 ## Features
 
